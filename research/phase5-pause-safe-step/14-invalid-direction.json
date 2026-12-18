@@ -1,0 +1,262 @@
+{
+  "kind": "necrodancer-mcp-smoke-transcript",
+  "started_at_utc": "2026-12-18T12:10:43.880871+00:00",
+  "server_command": [
+    "python.exe",
+    "-m",
+    "necrodancer_mcp.server",
+    "--timeout-ms",
+    "1000"
+  ],
+  "messages": [
+    {
+      "direction": "send",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-06-18",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "necrodancer-mcp-smoke",
+            "version": "0.1.0"
+          }
+        }
+      }
+    },
+    {
+      "direction": "recv",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": "2025-06-18",
+          "capabilities": {
+            "tools": {
+              "listChanged": false
+            }
+          },
+          "serverInfo": {
+            "name": "necrodancer-mcp",
+            "version": "0.1.0"
+          },
+          "instructions": "NecroDancer local single-player bridge. Call necrodancer_get_state to read the game; a tool result with isError=true is a failure."
+        }
+      }
+    },
+    {
+      "direction": "send",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "notifications/initialized"
+      }
+    },
+    {
+      "direction": "send",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/list",
+        "params": {}
+      }
+    },
+    {
+      "direction": "recv",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "tools": [
+            {
+              "name": "necrodancer_get_state",
+              "title": "Get NecroDancer state",
+              "description": "Read a snapshot of the active local NecroDancer run: player/entity ids, health, tile position, level, and turn. Returns {in_run:false} outside a run. Read-only; no game state is changed.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              },
+              "annotations": {
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "necrodancer_act",
+              "title": "Submit one NecroDancer direction",
+              "description": "Submit exactly one direction for the current local single-player run through NecroDancer's normal player Input.add path. The only allowed directions are up, down, left and right. The result is accepted:true, or accepted:false with reason input_blocked or input_rejected; it does not guarantee movement. Call necrodancer_get_state afterward. This never writes position, health, enemies, or turn state directly.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "up",
+                      "down",
+                      "left",
+                      "right"
+                    ],
+                    "description": "One lowercase orthogonal movement direction."
+                  }
+                },
+                "required": [
+                  "direction"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "readOnlyHint": false,
+                "destructiveHint": true,
+                "idempotentHint": false,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "necrodancer_pause",
+              "title": "Pause NecroDancer",
+              "description": "Pause the current local single-player run through NecroDancer's normal state-control path. Returns {paused:true}; an already paused game is a no-op success. No position or other game data is written. Use necrodancer_get_state or necrodancer_step afterward.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              },
+              "annotations": {
+                "readOnlyHint": false,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "necrodancer_resume",
+              "title": "Resume NecroDancer",
+              "description": "Resume a paused local single-player run through NecroDancer's normal state-control path, without a beat count-in. Returns {paused:false}. An already unpaused run is a no-op success when input is clear.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              },
+              "annotations": {
+                "readOnlyHint": false,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "necrodancer_step",
+              "title": "Take one pause-safe NecroDancer step",
+              "description": "Requires an already paused local single-player run. Unpause via normal state control, submit exactly one direction through Input.add, wait for the normal turn to process, and re-pause before returning. Success is {accepted:true,paused:true}; a rejected input returns accepted:false, reason input_rejected, paused:true. Call necrodancer_get_state afterward. Never writes position, health, enemies, or turn state.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "up",
+                      "down",
+                      "left",
+                      "right"
+                    ],
+                    "description": "One lowercase orthogonal movement direction."
+                  }
+                },
+                "required": [
+                  "direction"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "readOnlyHint": false,
+                "destructiveHint": true,
+                "idempotentHint": false,
+                "openWorldHint": false
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "direction": "send",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "tools/call",
+        "params": {
+          "name": "necrodancer_get_state",
+          "arguments": {}
+        }
+      }
+    },
+    {
+      "direction": "recv",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"max_hp\":6,\"level_number\":1,\"floor\":1,\"current_turn_id\":251,\"zone\":1,\"in_run\":true,\"y\":0,\"hp\":6,\"x\":0,\"player_id\":1,\"entity_id\":1,\"entity_name\":\"Cadence\"}"
+            }
+          ],
+          "structuredContent": {
+            "max_hp": 6,
+            "level_number": 1,
+            "floor": 1,
+            "current_turn_id": 251,
+            "zone": 1,
+            "in_run": true,
+            "y": 0,
+            "hp": 6,
+            "x": 0,
+            "player_id": 1,
+            "entity_id": 1,
+            "entity_name": "Cadence"
+          }
+        }
+      }
+    },
+    {
+      "direction": "send",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "method": "tools/call",
+        "params": {
+          "name": "necrodancer_step",
+          "arguments": {
+            "direction": "diagonal"
+          }
+        }
+      }
+    },
+    {
+      "direction": "recv",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "invalid_direction: direction must be exactly one of: up, down, left, right"
+            }
+          ],
+          "isError": true
+        }
+      }
+    }
+  ],
+  "stderr": [
+    "[necrodancer-mcp] removed stale mailbox file: <mailbox>\\response.json",
+    "[necrodancer-mcp] ready mailbox=<mailbox> timeout_ms=1000"
+  ],
+  "returncode": 0,
+  "finished_at_utc": "2026-12-18T12:10:44.147106+00:00",
+  "outcome": "passed"
+}

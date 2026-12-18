@@ -1,0 +1,35 @@
+{
+  "transport": "DSH-hosted MCP tools (structuredContent from real game)",
+  "run_seed": 968451647,
+  "get_state_paused_read_1": {
+    "max_hp": 6,
+    "level_number": 1,
+    "floor": 1,
+    "current_turn_id": 16,
+    "zone": 1,
+    "in_run": true,
+    "y": 0,
+    "hp": 6,
+    "x": 0,
+    "player_id": 1,
+    "entity_id": 1,
+    "entity_name": "Cadence"
+  },
+  "gap_ms": 6109,
+  "get_state_paused_read_2": {
+    "max_hp": 6,
+    "level_number": 1,
+    "floor": 1,
+    "current_turn_id": 16,
+    "zone": 1,
+    "in_run": true,
+    "y": 0,
+    "hp": 6,
+    "x": 0,
+    "player_id": 1,
+    "entity_id": 1,
+    "entity_name": "Cadence"
+  },
+  "identical_all_fields_including_current_turn_id": true,
+  "note": "Both reads are DSH-hosted necrodancer_get_state results; game screenshot at 05-paused-before.png is the normal pause menu."
+}

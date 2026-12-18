@@ -1,0 +1,244 @@
+{
+  "transport": "DSH-hosted MCP tools (structuredContent from real game)",
+  "run_seed": 968451647,
+  "game_version": "Crypt of the NecroDancer v4.2.1-b5713",
+  "build": "beat-window-wait bridge reloaded 20:09:12.706; protocol 1",
+  "direction_delta_convention": "Observed movement: UP moved y 0 to -1; DOWN returned y to 0; LEFT moved x 0 to -1; RIGHT returned x to 0.",
+  "entries": [
+    {
+      "label": "after_reload_before_first_step",
+      "state": {
+        "max_hp": 6,
+        "level_number": 1,
+        "floor": 1,
+        "current_turn_id": 157,
+        "zone": 1,
+        "in_run": true,
+        "y": 0,
+        "hp": 6,
+        "x": 0,
+        "player_id": 1,
+        "entity_id": 1,
+        "entity_name": "Cadence"
+      }
+    },
+    {
+      "label": "step_1_up",
+      "arguments": {
+        "direction": "up"
+      },
+      "duration_ms": 573,
+      "result": {
+        "paused": true,
+        "accepted": true
+      },
+      "state_after": {
+        "max_hp": 6,
+        "level_number": 1,
+        "floor": 1,
+        "current_turn_id": 173,
+        "zone": 1,
+        "in_run": true,
+        "y": -1,
+        "hp": 6,
+        "x": 0,
+        "player_id": 1,
+        "entity_id": 1,
+        "entity_name": "Cadence"
+      },
+      "stable_after_6s": {
+        "max_hp": 6,
+        "level_number": 1,
+        "floor": 1,
+        "current_turn_id": 173,
+        "zone": 1,
+        "in_run": true,
+        "y": -1,
+        "hp": 6,
+        "x": 0,
+        "player_id": 1,
+        "entity_id": 1,
+        "entity_name": "Cadence"
+      },
+      "stable_identical": true
+    },
+    {
+      "label": "resume_and_repause_for_visual_screenshot",
+      "state_after_repause": {
+        "max_hp": 6,
+        "level_number": 1,
+        "floor": 1,
+        "current_turn_id": 204,
+        "zone": 1,
+        "in_run": true,
+        "y": -1,
+        "hp": 6,
+        "x": 0,
+        "player_id": 1,
+        "entity_id": 1,
+        "entity_name": "Cadence"
+      },
+      "note": "DSH resume + PrintWindow screenshot + DSH pause; position unchanged, time advanced while briefly unpaused."
+    },
+    {
+      "label": "paused_wait_before_step_2",
+      "wait_ms": 6047,
+      "state": {
+        "max_hp": 6,
+        "level_number": 1,
+        "floor": 1,
+        "current_turn_id": 204,
+        "zone": 1,
+        "in_run": true,
+        "y": -1,
+        "hp": 6,
+        "x": 0,
+        "player_id": 1,
+        "entity_id": 1,
+        "entity_name": "Cadence"
+      },
+      "identical_to_after_repause": true
+    },
+    {
+      "label": "step_2_down",
+      "arguments": {
+        "direction": "down"
+      },
+      "duration_ms": 117,
+      "result": {
+        "paused": true,
+        "accepted": true
+      },
+      "state_after": {
+        "max_hp": 6,
+        "level_number": 1,
+        "floor": 1,
+        "current_turn_id": 220,
+        "zone": 1,
+        "in_run": true,
+        "y": 0,
+        "hp": 6,
+        "x": 0,
+        "player_id": 1,
+        "entity_id": 1,
+        "entity_name": "Cadence"
+      },
+      "stable_after_6s": {
+        "max_hp": 6,
+        "level_number": 1,
+        "floor": 1,
+        "current_turn_id": 220,
+        "zone": 1,
+        "in_run": true,
+        "y": 0,
+        "hp": 6,
+        "x": 0,
+        "player_id": 1,
+        "entity_id": 1,
+        "entity_name": "Cadence"
+      },
+      "stable_identical": true
+    },
+    {
+      "label": "step_3_left",
+      "arguments": {
+        "direction": "left"
+      },
+      "duration_ms": 345,
+      "result": {
+        "paused": true,
+        "accepted": true
+      },
+      "state_after": {
+        "max_hp": 6,
+        "level_number": 1,
+        "floor": 1,
+        "current_turn_id": 235,
+        "zone": 1,
+        "in_run": true,
+        "y": 0,
+        "hp": 6,
+        "x": -1,
+        "player_id": 1,
+        "entity_id": 1,
+        "entity_name": "Cadence"
+      },
+      "stable_after_6s": {
+        "max_hp": 6,
+        "level_number": 1,
+        "floor": 1,
+        "current_turn_id": 235,
+        "zone": 1,
+        "in_run": true,
+        "y": 0,
+        "hp": 6,
+        "x": -1,
+        "player_id": 1,
+        "entity_id": 1,
+        "entity_name": "Cadence"
+      },
+      "stable_identical": true,
+      "wait_since_previous_read_ms": 6065
+    },
+    {
+      "label": "step_4_right",
+      "arguments": {
+        "direction": "right"
+      },
+      "duration_ms": 626,
+      "result": {
+        "paused": true,
+        "accepted": true
+      },
+      "state_after": {
+        "max_hp": 6,
+        "level_number": 1,
+        "floor": 1,
+        "current_turn_id": 251,
+        "zone": 1,
+        "in_run": true,
+        "y": 0,
+        "hp": 6,
+        "x": 0,
+        "player_id": 1,
+        "entity_id": 1,
+        "entity_name": "Cadence"
+      },
+      "stable_after_6s": {
+        "max_hp": 6,
+        "level_number": 1,
+        "floor": 1,
+        "current_turn_id": 251,
+        "zone": 1,
+        "in_run": true,
+        "y": 0,
+        "hp": 6,
+        "x": 0,
+        "player_id": 1,
+        "entity_id": 1,
+        "entity_name": "Cadence"
+      },
+      "stable_identical": true,
+      "wait_since_previous_read_ms": 6072
+    },
+    {
+      "label": "final_paused_wait",
+      "wait_ms": 6036,
+      "state": {
+        "max_hp": 6,
+        "level_number": 1,
+        "floor": 1,
+        "current_turn_id": 251,
+        "zone": 1,
+        "in_run": true,
+        "y": 0,
+        "hp": 6,
+        "x": 0,
+        "player_id": 1,
+        "entity_id": 1,
+        "entity_name": "Cadence"
+      },
+      "note": "Final paused state after four DSH-hosted steps; game stayed paused for the following invalid-direction smoke (which only did a get_state and local schema rejection)."
+    }
+  ]
+}
