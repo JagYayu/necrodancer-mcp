@@ -1,5 +1,7 @@
 # Agent playbook — necrodancer-mcp v0.2.0
 
+**English** · [简体中文](agent-playbook.zh-CN.md) · [README](../README.md) · [Mailbox protocol](mailbox-protocol.md)
+
 This is the short operating checklist for an agent using the delivered README and protocol. Read README.md first for setup, whitelist precondition and the 14-tool table.
 
 ## Boundaries
@@ -38,3 +40,7 @@ This is the short operating checklist for an agent using the delivered README an
 - Restore changed settings and read them back; final known state should be music_volume 0, sound_volume 0.4, framerate_limit 120, vsync false on this machine unless a user explicitly chooses otherwise.
 - Leave old NecroStorageProbe disabled; do not delete evidence. End your own standalone server with stdin EOF/Ctrl+C only with no request in flight. Do not delete request.json while a request is pending.
 - Keep whitelist/config untouched; the Storage permission is a user prerequisite. Report only observed results and clearly mark unverified branches: out_of_bounds, stopped:true run_steps rejection and >8-step cap refusal are unit/source-only, not live.
+
+---
+
+Next: [Mailbox protocol](mailbox-protocol.md) · [Chinese playbook](agent-playbook.zh-CN.md) · [README](../README.md)

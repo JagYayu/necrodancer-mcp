@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 280" role="img" aria-label="NecroMCP — a local single-player bridge for Crypt of the NecroDancer">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#090d1b"/><stop offset="0.55" stop-color="#16102c"/><stop offset="1" stop-color="#24121f"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffb84d"/><stop offset="1" stop-color="#ff5d73"/>
+    </linearGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M36 0H0V36" fill="none" stroke="#7c8db5" stroke-opacity="0.10"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="280" rx="28" fill="url(#bg)"/>
+  <rect width="1280" height="280" rx="28" fill="url(#grid)"/>
+  <circle cx="1135" cy="30" r="190" fill="#ff5d73" opacity="0.10"/>
+  <g transform="translate(64 52) scale(1.35)">
+    <rect width="128" height="128" rx="26" fill="#0b1020"/>
+    <g fill="url(#accent)">
+      <rect x="25" y="76" width="12" height="25" rx="3"/><rect x="43" y="56" width="12" height="45" rx="3"/>
+      <rect x="61" y="26" width="12" height="75" rx="3"/><rect x="79" y="47" width="12" height="54" rx="3"/>
+      <rect x="97" y="68" width="12" height="33" rx="3"/>
+    </g>
+    <path d="M19 101 H109" stroke="#ffb84d" stroke-width="4" stroke-linecap="round" opacity="0.65"/>
+    <circle cx="67" cy="64" r="23" fill="#0b1020" opacity="0.82"/>
+    <path d="M56 80 V48 L78 80 V48" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="300" y="112" fill="#f8fafc" font-size="78" font-weight="800" letter-spacing="1">NecroMCP</text>
+    <text x="304" y="163" fill="#ffca8a" font-size="25" font-weight="600">A local single-player bridge for Crypt of the NecroDancer</text>
+    <text x="304" y="210" fill="#aebbd8" font-size="20" font-family="Consolas, monospace">stdio MCP server  ·  in-game Lua mod  ·  pause-safe player input</text>
+    <text x="304" y="246" fill="#7f8cab" font-size="17" font-family="Consolas, monospace">game v4.2.1-b5713  ·  Synchrony 4.2.1  ·  Windows  ·  no direct state mutation</text>
+  </g>
+</svg>

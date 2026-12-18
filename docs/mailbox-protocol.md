@@ -1,5 +1,7 @@
 # NecroDancer MCP file mailbox protocol — version 1
 
+**English** · [简体中文](mailbox-protocol.zh-CN.md)
+
 **Status:** frozen before implementation for the Phase 3 local single-player slice, 2026-12-18; implemented and validated in the real game the same day. Version-1 additive protocol extensions: Phase 5 (pause / resume / step), Phase 6 (get_view / run_steps / get_settings / set_setting), and Phase 7 (plan_path / move_to / get_inventory / use_bomb / get_known_map and expanded settings). Existing result shapes remain unchanged. Appendix "Implementation notes" records only post-implementation facts.
 
 ## Scope

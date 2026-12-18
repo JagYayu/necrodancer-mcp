@@ -1,33 +1,80 @@
-# NecroMCP
+<div align="center">
 
-《Crypt of the NecroDancer》/ Synchrony 的本地单人 stdio MCP 桥。
+<img src="docs/assets/necromcp-banner.svg" alt="NecroMCP — 面向 Crypt of the NecroDancer 的本地单人桥接" width="100%" />
 
-[English README](README.md) · [Agent 操作清单](docs/agent-playbook.md) · [Mailbox 协议](docs/mailbox-protocol.md)
+[![Version](https://img.shields.io/badge/version-v0.2.0-2563eb.svg)](https://github.com/JagYayu/necrodancer-mcp/releases/tag/v0.2.0)
+[![Game snapshot](https://img.shields.io/badge/game-v4.2.1--b5713-8b5cf6.svg)](#兼容性与验证)
+[![Transport](https://img.shields.io/badge/MCP-stdio-2d79c7.svg)](#工作原理)
+[![Tests](https://img.shields.io/badge/tests-68%20passing-22c55e.svg)](#开发)
+[![Scope](https://img.shields.io/badge/scope-local%20single--player%20only-d97706.svg)](#安全模型)
+[![License](https://img.shields.io/badge/license-WTFPL-16a34a.svg)](LICENSE)
 
-NecroMCP 是一个实验性的游戏内模组加本地 MCP 服务器。它通过普通玩家输入管线，让 AI 读取本地单人局的受限视野、暂停/恢复、逐步行动、在短距离内规划并移动到目标、查看背包，或使用唯一的具名炸弹动作；还提供四项只读设置和三项可写设置。
+[English](README.md) · **简体中文** · [Agent 操作手册](docs/agent-playbook.zh-CN.md) · [邮箱协议](docs/mailbox-protocol.zh-CN.md) · [文档索引](docs/README.md)
 
-已在 Windows 的 Crypt of the NecroDancer v4.2.1-b5713 + Synchrony 4.2.1 上测试。仅限本地单人，不是通用 modding API，也不保证多人或回放的兼容性。
+</div>
 
-## 环境要求
+---
 
-- Windows；已测试 Crypt of the NecroDancer v4.2.1-b5713 / Synchrony 4.2.1。
-- Python 3.11+ 与 [uv](https://docs.astral.sh/uv/)（服务器只使用标准库）。
-- 安装并启用 NecroMCP 模组。
-- 用户必须在游戏的模组脚本白名单里显式允许 `system.file.Storage`（见下）。
+NecroMCP 是给 **Crypt of the NecroDancer + Synchrony** 用的一套小型游戏内 Mod 加本地 stdio [Model Context Protocol](https://modelcontextprotocol.io/) 服务器。它让 AI 读取本地单人局的**可见范围视图**、暂停、查看背包、规划一条短路线，并通过游戏自身的输入管线发送普通玩家输入——不修改实时内存或游戏字段。
+
+> **范围：** 仅本地单人。已在 Windows、游戏 **v4.2.1-b5713**、**Synchrony 4.2.1** 上测试。它不是通用 modding API，不承诺多人游戏或回放安全。
+
+## 为什么是 NecroMCP
+
+| 提供的能力 | 刻意不做的能力 |
+|---|---|
+| 以玩家为中心、半径 4 的 9×9 视图，格点分类为 `floor`、`wall_or_obstacle`、`hazard`、`item`、`unknown`、`out_of_bounds` | 读取隐藏地图内存或揭开未探索的地图 |
+| `get_state`、`get_inventory`、`get_settings`，以及有界的内存 `get_known_map` | 直接赋值实时位置、HP、敌人、世界或回合字段 |
+| 暂停安全的 `step` / `run_steps`，以及最多 8 步可见地板的 `plan_path` → `move_to` | 替你开始一局、自动化菜单，或承诺战斗安全 |
+| 4 个白名单设置：3 个可写——`music_volume`、`sound_volume`、`vsync`；`framerate_limit` 只读 | 接受任意设置键、任意 action id 或任意 Lua |
+| 一个具名特殊动作 `necrodancer_use_bomb`（正常 `Action.Special.BOMB`） | 暴露任意 action-id 整数或作弊控制台 |
+
+**核心思路：** 观察是只读的；对局中的一切改变都走普通玩家输入或明确的白名单用户设置。返回的 `accepted` / `paused` 只说明输入被接受了——要读取状态，才知道实际发生了什么。
+
+## 工作原理
+
+```mermaid
+flowchart LR
+    A["MCP 宿主 / AI"] -->|"stdio · JSON-RPC"| B["necrodancer-mcp<br/>Python 服务器"]
+    B -->|"原子写入 request.json"| C[("文件邮箱<br/>%LOCALAPPDATA%/NecroDancer/NecroMCP")]
+    C -->|"response.json"| B
+    C --> D["NecroMCP Lua Mod<br/>在 event.tick 轮询"]
+    D -->|"普通游戏输入"| E["本地单人对局"]
+    E -->|"可见游戏状态"| D
+```
+
+1. **Python MCP 服务器**——`necrodancer_mcp/server.py` 通过 stdio 上的逐行 JSON-RPC 提供 14 个 `necrodancer_*` 工具。它校验参数，并执行本地的确定性 BFS（`planning.py`）。它是同步、单请求服务器：不流水线处理，同一个邮箱也不要启动第二个服务器。
+2. **文件邮箱**——通过 `Storage.new("NecroMCP", Storage.Location.USER_DATA_TRANSIENT, false)` 位于 `%LOCALAPPDATA%\NecroDancer\NecroMCP`。客户端先写 `request.json.tmp`，再原子重命名为 `request.json`；桥接以同样方式发布 `response.json`。它是协议通道，不是游戏日志。
+3. **游戏内 Lua Mod**——`deliverable/NecroMCP/scripts/main.lua` 在 `event.tick` 轮询邮箱。暂停安全操作会等待可控制状态与合法节拍窗口，通过 `Input.add` 发送普通输入，观察回合，然后再次暂停。完整的 v1 协议见 [docs/mailbox-protocol.zh-CN.md](docs/mailbox-protocol.zh-CN.md)。
+
+运行时只需要 Python 标准库。安装包提供 `necrodancer-mcp` 命令入口。
 
 ## 快速开始
 
-### 1. 安装并启用模组
+### 环境要求
 
-把 `deliverable/NecroMCP` 文件夹复制到 `%LOCALAPPDATA%\NecroDancer\mods\NecroMCP`。启动游戏，在游戏内模组菜单（自定义 → 模组）启用 NecroMCP。如有旧的 NecroStorageProbe，请先禁用：它每次加载都会写入自己的探测文件。
+- **Windows**，游戏 **v4.2.1-b5713** 与 Synchrony **4.2.1**（已测试的快照）。
+- **Python 3.11+** 与 [uv](https://docs.astral.sh/uv/)；也可以用 `pip` 做持久安装。
+- 已安装并启用 **NecroMCP Mod**。
+- 必须在游戏 Mod 脚本白名单中明确允许 `system.file.Storage`。
 
-### 2. 允许 system.file.Storage
+### 1 · 安装并启用 Mod
 
-桥需要游戏的内部存储模块。在游戏可执行文件旁的 `Necrodancer64/config.json` 中，把 `wos.game.mods.scriptWhitelist` 设为包含 `system.file.Storage`，并且不要把它列入 `scriptBlacklist`。优先写精确的模块名，而不是 `"*"`。默认安装不一定允许它。本仓库不会修改你的游戏配置。
+把 [`deliverable/NecroMCP`](deliverable/NecroMCP) 文件夹复制到：
 
-### 3. 通过 stdio 运行 MCP 服务器
+```text
+%LOCALAPPDATA%\NecroDancer\mods\NecroMCP
+```
 
-用 uv 临时运行，无需持久安装：
+启动游戏，在游戏内 Mod 界面（**自定义 → 模组**）启用 **NecroMCP**。若旧的 `NecroStorageProbe` 仍启用，请先禁用它——它每次加载都会写自己的探针文件。
+
+### 2 · 允许 `system.file.Storage`
+
+桥接需要游戏内部的存储模块。在游戏可执行文件旁的 `Necrodancer64/config.json` 中，把 `system.file.Storage` 加入 `wos.game.mods.scriptWhitelist`，且不要把它列入 `scriptBlacklist`。请使用这个确切的模块名，不要用 `"*"`。默认安装不一定允许它。本仓库不会修改你的游戏配置。
+
+### 3 · 通过 stdio 运行服务器
+
+不用持久安装直接运行：
 
 ```sh
 uvx --from git+https://github.com/JagYayu/necrodancer-mcp.git@v0.2.0 necrodancer-mcp
@@ -40,61 +87,120 @@ pip install git+https://github.com/JagYayu/necrodancer-mcp.git@v0.2.0
 necrodancer-mcp
 ```
 
-服务器在 stdin/stdout 上使用换行分隔的 JSON-RPC；诊断输出到 stderr。每台机器只能有一个服务器使用同一个 mailbox；有请求未完成时不要启动第二个。操作清单见 docs/agent-playbook.md，协议细节见 docs/mailbox-protocol.md。
+把你的 MCP 宿主配置为以 stdio 启动该命令。对于使用 `mcpServers` 写法的通用客户端：
 
-### 4. 手动进入单人局并暂停
+```json
+{
+  "mcpServers": {
+    "necrodancer-mcp": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/JagYayu/necrodancer-mcp.git@v0.2.0", "necrodancer-mcp"]
+    }
+  }
+}
+```
 
-从单人游戏大厅的默认出生点出发，测试过的路线是依次按 Down、Down、Left，再等约 1.5 秒；角色会踩上全区域模式的楼梯并开始一局。反复调用 necrodancer_get_state 直到 in_run 为 true，然后调用 necrodancer_pause。暂停时阅读和思考是安全状态。
+诊断信息写到 stderr。同一台机器的一个邮箱只保留**一个**服务器，有请求未完成时不要再启动另一个。
 
-没有 start_run 工具，也没有菜单自动化。未对其他角色、模式或界面语言作认证；当时记录的界面文本是中文。
+### 4 · 手动开始本地对局，然后暂停
 
-### 5. 正常循环
+在单人大厅地面，测试时使用的默认出生路线是 **下、下、左**（Down、Down、Left），然后等待约 **1.5 秒**，踩上全区域楼梯。调用 `necrodancer_get_state` 直到 `in_run` 为 true，然后调用 `necrodancer_pause`。暂停是观察和思考时的安全状态。
 
-1. 读取 necrodancer_get_view：以玩家为中心的 9×9、半径 4 的网格。+x 向右，+y 向下。格子类型为 floor、wall_or_obstacle、hazard、item、unknown、out_of_bounds；unknown 不等于已揭示的地图。
-2. 选一个可见的 floor 格（不是玩家当前格），调用 necrodancer_plan_path。它是确定性的四邻域、仅走 floor 的 BFS。
-3. necrodancer_move_to 会用新的视野重新规划，拒绝超过 8 步的路径，通过 run_steps 只提交一次计划，并且只有在实际最终坐标到达目标时才报告 reached:true。它不会自动重新规划。
-4. 更底层：necrodancer_step 或 necrodancer_run_steps（1–16 个 up/down/left/right/wait token）。每个被接受的步骤会解除暂停、等待合法节拍窗口、发送恰好一次普通输入、观察回合并再次暂停。
-5. 可选：necrodancer_get_inventory、necrodancer_get_known_map（仅由通过验证的 get_view 在内存中合并得到，不是权威地图）、necrodancer_use_bomb。
-6. 设置：necrodancer_get_settings；necrodancer_set_setting 只接受在 0.05 网格上的 [0,1] 有限数字 music_volume/sound_volume，或布尔值 vsync。改完请读回，并恢复之前的值。
+**没有 start-run 工具，也没有菜单自动化。** 其他角色、模式和界面语言未获认证。记录到的界面文本是中文。
 
-超时后重新读取状态，不要自动重发。accepted:true / paused:true 只表示输入被接受——是否生效要重新读状态确认。
+### 5 · 遵循安全循环
 
-## 14 个工具
+1. **读取** `necrodancer_get_view`：以玩家为中心的 9×9、半径 4 网格。+x 向右，+y 向下。`unknown` 不是已揭晓的地图。
+2. **规划**：用 `necrodancer_plan_path` 选择当前可见的地板格（不是玩家所在格）：确定性的四邻域、仅地板 BFS；不发送任何游戏输入。
+3. **移动**：`necrodancer_move_to` 会从新视图重新规划，拒绝超过 8 步的路径，用 `run_steps` 只提交一次计划，并且仅根据实际最终 x/y 报告 `reached:true`。它不会自动重新规划。
+4. **或者直接步进**：`necrodancer_step` / `necrodancer_run_steps`（1–16 个 token：`up`、`down`、`left`、`right`、`wait`）。每次接受的步进会解除暂停、等待合法节拍窗口、发送恰好一次普通输入、观察回合，然后再次暂停。
+5. **检查**：`necrodancer_get_inventory`；`necrodancer_get_known_map` 只是由 `get_view` 汇总的、非权威的有界内存记录；`necrodancer_use_bomb` 是唯一具名特殊动作。
+6. **设置：** `necrodancer_get_settings`；`necrodancer_set_setting` 接受 `music_volume` / `sound_volume`（有限小数，[0,1]，0.05 网格）与 `vsync`（JSON 布尔值）。修改的值要读回确认并恢复。
 
-| 工具 | 类型 | 作用 |
-|---|---|---|
-| necrodancer_get_state | 读 | 快照：in_run 与该局的常见字段（玩家/实体 id、Cadence 名字、hp/max_hp、x/y、level_number/floor/zone、current_turn_id）；不在局内时恰好是 {"in_run":false}。 |
-| necrodancer_act | 输入 | 旧的仅方向输入，经普通 Input.add 发送（只接受 up/down/left/right；不是 pause-safe）。优先用 step 路径。 |
-| necrodancer_pause | 控制 | 暂停已加载的本地单人局；幂等。 |
-| necrodancer_resume | 控制 | 用 stateControl.unpause(0) 恢复；一般 pause/step/move_to 就够用。 |
-| necrodancer_step | 输入 | 一个 pause-safe 步骤 token：up/down/left/right/wait。解除暂停 → 节拍窗口 → 一次 Input.add → 观察 → 再次暂停。 |
-| necrodancer_get_view | 读 | 状态、半径 4 的 9×9 分类网格、附近可见实体、资源与截断标记。 |
-| necrodancer_run_steps | 输入 | 1–16 个步骤 token 顺序执行，走 pause-safe 循环；返回逐步骤结果，遇第一次拒绝就 stopped_at，不重试。 |
-| necrodancer_get_settings | 读 | 白名单设置及可写字段名；在大厅也可用。 |
-| necrodancer_set_setting | 配置 | 三个允许的设置之一，经 settingsStorage 校验、读回、保存并在出错时恢复。 |
-| necrodancer_plan_path | 读/本地 | 新视野 → 到整数坐标 x,y 的确定性四邻域 floor-only 最短路；返回 reachable/start/target/path/directions/steps，不发输入。 |
-| necrodancer_move_to | 输入/本地 | 新视野 → 规划 → 上限 8 步 → 通过 run_steps 只提交一次；reached 仅由实际最终坐标决定，不自动重规划。 |
-| necrodancer_get_inventory | 读 | 受限的背包/装备观察记录、槽位内容与数量、可选金币/钻石、截断标记。 |
-| necrodancer_use_bomb | 输入 | 唯一具名特殊动作：经 pause-safe 路径执行正常的 Action.Special.BOMB，不接受动作 id 整数。 |
-| necrodancer_get_known_map | 读/本地 | 非权威的有界内存记录，只由合法的 get_view 响应写入；离开局或身份/回合回溯时重置。 |
+**超时**后请重新读取状态，不要自动重发。`accepted:true` 或 `paused:true` 只表示输入被接受；要重新读取状态才能看到结果。完整操作清单与恢复表在 [Agent 操作手册](docs/agent-playbook.zh-CN.md)。
 
-## 已知边界与不作承诺
+## 工具（14 个）
 
-- **仅本地单人。** 不保证多人或回放安全；不直接赋值当前位置、生命、敌人、世界或回合状态。写入只来自普通玩家输入或用户显式修改设置。
-- **手动开局。** 没有 start_run 工具，支持的方式是大厅的全区域模式楼梯。只在 Windows 的 v4.2.1-b5713 / Synchrony 4.2.1 测试过。
-- **Storage 是内部且受白名单限制的 API。** 只有白名单允许时才能运行。其他安装必须显式修改；游戏更新后要重新测试。
-- **规划不是安全保证。** get_view 只显示已揭示的格子；floor-only BFS 不考虑实体占位、隐藏地图或未来变化。move_to 的 reached:false 保留现场证据、不重新规划。不保证战斗安全。
-- **超时含义不明。** act/use_bomb/move_to 可能已经排队。必须重新读状态，绝不自动重发。current_turn_id 是高频全局快照计数，不是行动次数。
-- **未实机覆盖的分支：** out_of_bounds 格、stopped:true 的 run_steps 拒绝外壳、以及 >8 步时 move_to 的拒绝，只有源码/单元测试覆盖。截断由 bounded/returned 标记表达。
-- 不要让两个服务器同时使用同一个 mailbox。
+### 观察
+
+| 工具 | 返回什么 |
+|---|---|
+| `necrodancer_get_state` | `in_run` 与本局字段快照：player/entity id、角色 Cadence 名、hp/max_hp、x/y、level_number/floor/zone、current_turn_id。不在局内时恰好为 `{"in_run":false}`。 |
+| `necrodancer_get_view` | 状态，加上半径 4 的 9×9 分类网格与附近可见实体；还包括资源和截断标志。 |
+| `necrodancer_get_inventory` | 有界的观察得到的背包/装备记录、槽位内容/数量/总计、可选的 gold/diamonds、截断标志。 |
+| `necrodancer_get_known_map` | 只由经过校验的 `get_view` 结果更新的非权威、有界内存记录；离开对局或身份/回合回退时重置。 |
+| `necrodancer_get_settings` | 白名单设置和可写名称；在大厅也可用。 |
+
+### 移动与行动
+
+| 工具 | 做什么 |
+|---|---|
+| `necrodancer_plan_path` | 从新视图到整数 x,y 的确定性最短四邻域、仅地板 BFS。返回 start、target、path、directions、steps；**不发送游戏输入**。 |
+| `necrodancer_move_to` | 新视图 → 规划 → 上限 8 步 → 通过 `run_steps` 只提交一次计划；仅根据实际最终 x/y 宣布成功；不自动重规划。 |
+| `necrodancer_step` | 一个暂停安全 token：`up` / `down` / `left` / `right` / `wait`。解除暂停 → 节拍窗口 → 一次 `Input.add` → 观察 → 再次暂停。 |
+| `necrodancer_run_steps` | 通过暂停安全周期顺序执行 1–16 个 token；逐步结果；首次被拒时 `stopped_at`；不重试。 |
+| `necrodancer_act` | 旧版四方向输入，直接走普通 `Input.add`；不是暂停安全。优先用暂停安全的 step 路径。 |
+| `necrodancer_use_bomb` | 唯一具名特殊动作：通过暂停安全路径走正常的 `Action.Special.BOMB`；不接受 action-id 整数。 |
+
+### 对局控制与配置
+
+| 工具 | 做什么 |
+|---|---|
+| `necrodancer_pause` | 暂停一个已加载的本地单人局；幂等。 |
+| `necrodancer_resume` | 用 `stateControl.unpause(0)` 解除暂停。通常 pause / step / move_to 已足够。 |
+| `necrodancer_set_setting` | 通过 `settingsStorage` 设置三个白名单可写设置之一，带校验、读回、保存和出错恢复。 |
+
+## 安全模型
+
+- **不直接改状态。** 桥接没有赋值位置、HP、敌人、世界或回合状态的接口。观察只读；移动和动作走普通玩家输入；配置走白名单设置 API。
+- **思考前先暂停。** 读取暂停时的视图与状态是稳定的。只有暂停安全动作会解除暂停，并在观察结果后再次暂停。
+- **视图不是地图。** `unknown` 表示未揭晓，不是安全。路径只是当前返回地板上的路线，不是对敌人移动或危险的预测。
+- **失败即停，不要盲重试。** 无效目标与超过 8 步的路径在输入前就被拒绝。超时含义不确定；先读 `necrodancer_get_state`，绝不自动重发同一请求。
+- **白名单由用户决定。** `system.file.Storage` 是内部、受白名单约束的 API。本仓库不会修改你的 `config.json`。
+
+## 已知限制与非承诺
+
+- **仅本地单人。** 不承诺多人游戏或回放安全；不直接赋值实时游戏状态。
+- **只能手动开局。** 没有 `start_run` 工具；支持的路径是大厅的全区域楼梯。只在 Windows 的 v4.2.1-b5713 / Synchrony 4.2.1 上测试。
+- **Storage 是内部、受白名单约束的 API。** 别的安装需要用户明确修改；游戏更新后要重新测试。
+- **路径不是安全保证。** `get_view` 只显示已揭晓的格；仅地板 BFS 不考虑实体占位、隐藏地图或未来变化。`move_to` 的 `reached:false` 会保留证据，绝不重规划。不承诺战斗安全。
+- **超时含义不确定。** act / use_bomb / move_to 可能已经排队。重新读状态；不要自动重发。`current_turn_id` 是高频的全局快照计数器，不是动作计数。
+- **没有实机测试的分支：** `out_of_bounds` 格、`stopped:true` 的 `run_steps` 拒绝响应包、以及超过 8 步时的 `move_to` 拒绝，只有源码/单元测试覆盖。截断使用有界/已返回标志。
+- **不要对同一邮箱运行两个服务器。**
+
+## 文档
+
+| 文档 | 阅读用途 |
+|---|---|
+| [Agent 操作手册](docs/agent-playbook.zh-CN.md) · [English](docs/agent-playbook.md) | 简短操作清单：边界、正常路径、护栏与恢复、安全交接。 |
+| [邮箱协议 v1](docs/mailbox-protocol.zh-CN.md) · [English](docs/mailbox-protocol.md) | 线协议契约：文件、schema、方法、错误码与附录。 |
+| [文档索引](docs/README.md) | 所有文档（含中文版与作为事实来源的代码路径）的导航。 |
+| [研究记录](research/phase5-pause-safe-step) · [测试](tests) | 验收观察与可执行的契约测试。 |
+| [NecroDancer Modding Skill](https://github.com/JagYayu/necrodancer-modding-skill) | 有来源的 NecroDancer modding 知识，以及本桥接的可选使用说明。 |
 
 ## 开发
 
-- 单元测试（只用标准库）：`python -m unittest discover -s tests -v` —— 68 个测试。
+```sh
+python -m unittest discover -s tests -v
+```
+
+- **68 个只用标准库的单元测试**覆盖协议、暂停安全步进契约与 Phase 6/7 工具。
 - `scripts/smoke_client.py` 是独立的 stdio 冒烟客户端。
-- 桥的源码是 `necrodancer_mcp/`，模组文件在 `deliverable/NecroMCP/`。Steam 用户数据 mailbox 是 `%LOCALAPPDATA%\NecroDancer\NecroMCP`，通过 `Storage.new("NecroMCP", Storage.Location.USER_DATA_TRANSIENT, false)` 访问。
-- 详细设计：[mailbox-protocol.md](docs/mailbox-protocol.md)；简明 agent 清单：[agent-playbook.md](docs/agent-playbook.md)。
-- 配套 modding 技能与检索文档：https://github.com/JagYayu/necrodancer-modding-skill
+- 事实来源：`necrodancer_mcp/`（服务器、邮箱、规划）与 `deliverable/NecroMCP/`（Lua Mod）。邮箱是 `%LOCALAPPDATA%\NecroDancer\NecroMCP`。
+- 包版本为 **0.2.0**。记录的环境为 Windows + 游戏 v4.2.1-b5713 + Synchrony 4.2.1。
+
+## 兼容性与验证
+
+| 范围 | 已验证 | 边界 |
+|---|---|---|
+| 核心桥接、暂停安全步进、视图、设置、规划、背包、炸弹 | Windows、游戏 v4.2.1-b5713 的真实本地单人运行 | 单一快照；没有多人/回放测试 |
+| 协议错误与边缘情况 | 68 个单元测试与源码审查 | 部分分支只有源码/单元测试（见“已知限制”） |
+| 开始一局 | 仅手动走到大厅楼梯 | 没有 start-run 工具，没有菜单自动化 |
+| 未列出的版本、角色、模式、语言 | 未获认证 | 游戏更新后要重新测试 |
+
+## 贡献
+
+**NecroMCP 不接受 Pull Request。** 请通过 [issue tracker](https://github.com/JagYayu/necrodancer-mcp/issues) 提交可复现的 bug 报告与设计讨论。配套的 [necrodancer-modding-skill](https://github.com/JagYayu/necrodancer-modding-skill) 有独立的贡献政策，欢迎 issue、Pull Request 和新的 skill。
 
 ## 许可证
 
