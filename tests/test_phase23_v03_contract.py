@@ -21,11 +21,11 @@ V03_NAMES = [
 
 
 class V03RegistryContract(unittest.TestCase):
-    def test_total_surface_is_41_nd_tools_with_27_new_readers(self):
+    def test_total_surface_is_50_nd_tools_with_27_v03_and_9_v04_readers(self):
         definitions = _tool_definitions()
         names = [item['name'] for item in definitions]
-        self.assertEqual(len(names), 41)
-        self.assertEqual(len(set(names)), 41)
+        self.assertEqual(len(names), 50)
+        self.assertEqual(len(set(names)), 50)
         self.assertTrue(all(name.startswith('nd_') for name in names))
         self.assertFalse([name for name in names if name.startswith('necrodancer_')])
         self.assertEqual(set(v03_tools.NEW_TOOL_NAMES), set(V03_NAMES))

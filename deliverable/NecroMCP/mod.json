@@ -2,9 +2,9 @@
   "namespace": "NecroMCP",
   "name": "NecroMCP",
   "displayName": "NecroMCP",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "synchronyVersion": "4.2.1",
-  "description": "Local single-player NecroDancer Synchrony bridge for necrodancer-mcp. Dedicated JSON file mailbox; protocol v1; pause-safe steps, floor planning, bounded view/inventory reads, one named Bomb action.",
+  "description": "Local single-player NecroDancer Synchrony bridge for necrodancer-mcp. Dedicated JSON file mailbox; protocol v1; pause-safe steps, floor planning, bounded view/inventory reads, one named Bomb action; read-only debug, performance, profiler, window, input, sync, replay and log-tail diagnostics.",
   "author": "necrodancer-mcp",
   "dependencies": {},
   "api": {

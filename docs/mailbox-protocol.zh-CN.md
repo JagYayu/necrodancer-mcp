@@ -299,3 +299,29 @@ Lua 使用 `print`，并以前缀 `[NECROMCP]` 记录生命周期事件（启动
 ### 证据边界
 
 - 83 个 Python 标准库测试通过（原 68 个 + v0.3.0 契约/模块测试），全部 10 个 Lua 文件通过 Lua 5.1 语法编译。合成 fixture 触达全部 27 个 handler，并跑过两条护栏路径。本轮没有这 27 个工具的真实游戏、菜单、聊天、网络/平台存档或控制效果观察。请把数据当作源码审阅过的 API 快照，不是实机确认结果。细节见 docs/v03-tool-families.zh-CN.md。
+
+## 第 24 阶段增补 — v0.4.0 只读诊断（协议 v1 增量）
+
+**状态：** 已完成源码审阅与单元测试；九个方法也在 2026-12-19 的暂停、恢复本地单人运行中实机调用，并经过两轮 live-test → fix。线协议不变（版本 1）：没有新增文件、请求类型、传输、信封字段或状态修改方法。服务器现在暴露 50 个 nd_* 工具：14 个核心工具、27 个 v0.3.0 API 家族工具和 9 个 v0.4.0 诊断。MCP 工具名是 nd_ 加邮箱裸方法名。
+
+### 新增裸方法
+
+无参数：get_debug_state、get_performance、get_state_control、get_window_state、get_input_state、get_sync_state、get_replay_state。
+
+仅可选 limit：get_profiler {limit: 整数 1–20，默认 5}；read_log_tail {limit: 整数 1–100，默认 20}。只允许这些字段；Python 校验会在发邮箱请求前以 invalid_arguments 拒绝额外键、把布尔当数字以及越界整数。邮箱层面，未知属性是 invalid_params，缺少模块是 api_unavailable。成功仍是相同的 success 信封与 result 对象。
+
+### 契约
+
+- 九个 handler 全部 getter-only。它们不执行 debug 命令或 Lua、不打开/关闭控制台、不切换 overlay、不启停/清空 profiler、不改变窗口焦点、不注入输入、不请求 rollback/resync、不加载 replay，也不修改日志。
+- 源 getter 为 nil 或不可用时，可选字段会省略。两次调用之间的快照会变化。标志不是调用 mutator 的许可：没有新增 setter 或命令端点。
+- 有界输出：get_profiler 返回日志最后 limit 条、全日志的 sample_count/number_count/log_count 与 truncated；read_log_tail 在内部读完整日志后返回 line_count/returned/truncated/clipped 与 lines [{number,text(≤500 字符),clipped}]。逐字段说明、上限与证据见 [v0.4.0 只读诊断](v04-tool-families.zh-CN.md)。
+
+### 由实机证据修正的形状
+
+- get_performance.render_performance 从 getter 的交替标签/值数组解码为命名对象（实机 23 个名字；最多配 48 项），不是整数键的原始数组。
+- get_input_state.any_key_pressed 在 input.anyKeyPressed() true 时为 true，否则从 pressed_keys 是否非空推导（普通实机帧该 getter 返回 nil）。held_keys 与 pressed_keys 是不同的快照；pressed_keys 是瞬时的。实机检查中按住 Shift 时它不在 held_keys 里。
+- read_log_tail 报告 returned = #lines，并不把结尾换行算成多出的空行。
+
+### 证据边界
+
+修正后九个方法在暂停的本地运行中全部返回成功。get_profiler 是在性能记录关闭时观测的（log_count:0）；get_replay_state 只在未激活时观测。激活 profiler 记录、激活 replay 分支与不常见可用性路径仍只有源码/单元测试证据。没有新增状态修改接口。完整结果与事实来源见 [v0.4.0 只读诊断](v04-tool-families.zh-CN.md)。

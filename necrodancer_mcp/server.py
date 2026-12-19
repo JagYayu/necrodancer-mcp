@@ -34,6 +34,7 @@ VIEW_RADIUS = 4
 VIEW_TILE_KINDS = {"floor", "wall_or_obstacle", "hazard", "item", "unknown", "out_of_bounds"}
 from .planning import ExplorationLedger, plan_path
 from .v03_tools import TOOL_DEFINITIONS as V03_TOOL_DEFINITIONS, call_v03_tool, is_v03_tool
+from .v04_tools import TOOL_DEFINITIONS as V04_TOOL_DEFINITIONS, call_v04_tool, is_v04_tool
 
 SETTINGS_ALLOWLIST = ("music_volume", "sound_volume", "framerate_limit", "vsync")
 SETTINGS_WRITABLE = ("music_volume", "sound_volume", "vsync")
@@ -372,6 +373,7 @@ def _tool_definitions() -> list[dict[str, Any]]:
         _use_bomb_tool_definition(),
         _get_known_map_tool_definition(),
         *V03_TOOL_DEFINITIONS,
+        *V04_TOOL_DEFINITIONS,
     ]
 
 
@@ -834,6 +836,8 @@ class McpStdioServer:
                 return self._success_response(request_id, self._call_get_known_map(arguments))
             if is_v03_tool(name):
                 return self._success_response(request_id, call_v03_tool(self, name, arguments))
+            if is_v04_tool(name):
+                return self._success_response(request_id, call_v04_tool(self, name, arguments))
             return self._error_response(request_id, -32602, f"Unknown tool: {name}")
 
         return self._error_response(request_id, -32601, f"Method not found: {method}")

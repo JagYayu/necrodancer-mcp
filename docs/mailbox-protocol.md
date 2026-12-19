@@ -299,3 +299,29 @@ All argument defaults, allowed ranges and caps are in necrodancer_mcp/v03_tools.
 ### Evidence boundary
 
 - 83 Python standard-library tests pass (68 previous plus v0.3.0 contract/module tests), and Lua 5.1 syntax compile passes for all 10 files. Synthetic fixtures reached all 27 handlers and exercised the two guard paths. No live game, menu, chat, network/platform-save or control-effect observation exists for these 27 tools in this round. Treat their data as source-reviewed API snapshots, not field-confirmed game results. See docs/v03-tool-families.md for details.
+
+## Phase 24 addendum — v0.4.0 read-only diagnostics (protocol v1 additive)
+
+**Status:** source-reviewed and unit-tested; all nine methods were also called live on 2026-12-19 in a paused, restored local single-player run after two live-test → fix rounds. The wire protocol is unchanged (version 1): no new files, request types, transports, envelope fields or state-changing methods. The server now exposes 50 nd_* tools: the 14 core tools, 27 v0.3.0 API-family tools and nine v0.4.0 diagnostics. The MCP name is nd_ + the bare mailbox method name.
+
+### New bare methods
+
+No arguments: get_debug_state, get_performance, get_state_control, get_window_state, get_input_state, get_sync_state, get_replay_state.
+
+Optional limit only: get_profiler {limit: integer 1–20, default 5}; read_log_tail {limit: integer 1–100, default 20}. Pass only those keys; Python validation rejects extras, booleans used as numbers and out-of-range integers with invalid_arguments before a mailbox request. At mailbox level, unknown properties are invalid_params and a missing module is api_unavailable. Success uses the same success envelope and result object as other methods.
+
+### Contract
+
+- All nine handlers are getter-only. They do not execute debug commands or Lua, open/close a console, toggle an overlay, start/stop/clear the profiler, change window focus, inject input, request rollback/resync, load a replay or modify the log.
+- Optional fields are omitted when the source getter is nil or unavailable. Snapshots change between calls. A flag is not a permission to call a mutator: no setter or command endpoint is added.
+- Bounded outputs: get_profiler returns the last limit log entries and whole-log sample_count/number_count/log_count plus truncated; read_log_tail returns line_count/returned/truncated/clipped and lines [{number,text(≤500 chars),clipped}] after reading the whole log internally. See [v0.4.0 read-only diagnostics](v04-tool-families.md) for every field and cap.
+
+### Shapes corrected from live evidence
+
+- get_performance.render_performance is decoded from the getter's alternating label/value array into a named map (live: 23 names; pair up to 48). It is not the integer-keyed raw array.
+- get_input_state.any_key_pressed is true when input.anyKeyPressed() is true, otherwise derived from whether pressed_keys is non-empty (the getter returned nil in ordinary live frames). held_keys and pressed_keys are distinct snapshots; pressed_keys is momentary. A held Shift was not in held_keys in the live check.
+- read_log_tail reports returned = #lines and does not count a trailing newline as an extra blank line.
+
+### Evidence boundary
+
+All nine methods returned success in the paused local run after the fixes. get_profiler was observed with log_count:0 because performance logging was off; get_replay_state was observed only while inactive. Active profiler records, active replay branches, and uncommon availability paths are source/unit-checked only. No new state-changing surface exists. Full results and the source of truth are in [v0.4.0 read-only diagnostics](v04-tool-families.md).

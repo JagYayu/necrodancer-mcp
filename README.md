@@ -2,10 +2,10 @@
 
 <img src="docs/assets/necromcp-banner.svg" alt="NecroMCP — a local single-player bridge for Crypt of the NecroDancer" width="100%" />
 
-[![Version](https://img.shields.io/badge/version-v0.3.0-2563eb.svg)](https://github.com/JagYayu/necrodancer-mcp/releases/tag/v0.3.0)
+[![Version](https://img.shields.io/badge/version-v0.4.0-2563eb.svg)](https://github.com/JagYayu/necrodancer-mcp/releases/tag/v0.4.0)
 [![Game snapshot](https://img.shields.io/badge/game-v4.2.1--b5713-8b5cf6.svg)](#compatibility-and-validation)
 [![Transport](https://img.shields.io/badge/MCP-stdio-2d79c7.svg)](#how-it-works)
-[![Tests](https://img.shields.io/badge/tests-83%20passing-22c55e.svg)](#development)
+[![Tests](https://img.shields.io/badge/tests-87%20passing-22c55e.svg)](#development)
 [![Scope](https://img.shields.io/badge/scope-local%20single--player%20only-d97706.svg)](#safety-model)
 [![License](https://img.shields.io/badge/license-WTFPL-16a34a.svg)](LICENSE)
 
@@ -15,7 +15,7 @@
 
 ---
 
-NecroMCP is a small in-game mod plus a local stdio [Model Context Protocol](https://modelcontextprotocol.io/) server for **Crypt of the NecroDancer + Synchrony**. It lets an AI read a visibility-limited view of a local single-player run, pause, inspect inventory, plan a short route and send ordinary player inputs — through the game's own input pipeline, not by editing live memory or game fields. **v0.3.0** adds 27 read-mostly API-family tools (25 read-only, two guarded controls) and a modular Lua bridge; every one of the 41 tools now uses the `nd_` prefix.
+NecroMCP is a small in-game mod plus a local stdio [Model Context Protocol](https://modelcontextprotocol.io/) server for **Crypt of the NecroDancer + Synchrony**. It lets an AI read a visibility-limited view of a local single-player run, pause, inspect inventory, plan a short route and send ordinary player inputs — through the game's own input pipeline, not by editing live memory or game fields. **v0.4.0** adds nine read-only diagnostics for debug/error gates, performance, the profiler log, state-control permissions, window and input state, sync, replay state and a bounded game-log tail. The **50** tools all keep the `nd_` prefix: 14 core tools, 27 v0.3 API-family tools (25 read-only, two guarded controls) and the nine v0.4 diagnostics.
 
 > **Scope.** Local single-player only. Tested on Windows with game **v4.2.1-b5713** and **Synchrony 4.2.1**. It is not a general modding API and makes no multiplayer or replay-safety claim.
 
@@ -44,9 +44,9 @@ flowchart LR
     E -->|"visible game state"| D
 ```
 
-1. **Python MCP server** — `necrodancer_mcp/server.py` exposes 41 `nd_*` tools (14 core control/read tools plus 27 v0.3.0 API-family tools in `v03_tools.py`) over newline-delimited JSON-RPC on stdio. It validates arguments and performs the local-only deterministic BFS (`planning.py`). It is a synchronous, single-request server: no pipelining and no second server for the same mailbox.
+1. **Python MCP server** — `necrodancer_mcp/server.py` exposes 50 `nd_*` tools (14 core control/read tools, 27 v0.3.0 API-family tools in `v03_tools.py`, and nine read-only v0.4.0 diagnostics in `v04_tools.py`) over newline-delimited JSON-RPC on stdio. It validates arguments and performs the local-only deterministic BFS (`planning.py`). It is a synchronous, single-request server: no pipelining and no second server for the same mailbox.
 2. **File mailbox** — `%LOCALAPPDATA%\NecroDancer\NecroMCP` via `Storage.new("NecroMCP", Storage.Location.USER_DATA_TRANSIENT, false)`. The client writes `request.json.tmp` then atomically renames to `request.json`; the bridge publishes `response.json` the same way. It is a protocol channel, not the game log.
-3. **In-game Lua mod** — `deliverable/NecroMCP/scripts/main.lua` is a 36-line boot glue. The implementation is split into inert factory modules under `deliverable/NecroMCP/scripts/necromcp/` (protocol, context, readers, settings, actions, control, requests, mailbox, plus the v0.3.0 `v03_readers`). Only the boot file registers the single `event.tick` mailbox poll. The pause-safe operations wait for a controllable state and a valid beat window, send ordinary input through `Input.add`, observe the turn, and pause again. The full v1 wire contract is in [docs/mailbox-protocol.md](docs/mailbox-protocol.md).
+3. **In-game Lua mod** — `deliverable/NecroMCP/scripts/main.lua` is a 40-line boot glue. The implementation is split into inert factory modules under `deliverable/NecroMCP/scripts/necromcp/` (protocol, context, readers, settings, actions, control, requests, mailbox, plus `v03_readers` and `v04_readers`). Only the boot file registers the single `event.tick` mailbox poll. The pause-safe operations wait for a controllable state and a valid beat window, send ordinary input through `Input.add`, observe the turn, and pause again. The full v1 wire contract is in [docs/mailbox-protocol.md](docs/mailbox-protocol.md).
 
 Only Python's standard library is needed at runtime. The package installs the `necrodancer-mcp` console entry point.
 
@@ -78,13 +78,13 @@ The bridge needs the game's internal storage module. In `Necrodancer64/config.js
 Run without a persistent install:
 
 ```sh
-uvx --from git+https://github.com/JagYayu/necrodancer-mcp.git@v0.3.0 necrodancer-mcp
+uvx --from git+https://github.com/JagYayu/necrodancer-mcp.git@v0.4.0 necrodancer-mcp
 ```
 
 Or install it:
 
 ```sh
-pip install git+https://github.com/JagYayu/necrodancer-mcp.git@v0.3.0
+pip install git+https://github.com/JagYayu/necrodancer-mcp.git@v0.4.0
 necrodancer-mcp
 ```
 
@@ -95,7 +95,7 @@ Configure your MCP host to launch that command over stdio. For a generic client 
   "mcpServers": {
     "necrodancer-mcp": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/JagYayu/necrodancer-mcp.git@v0.3.0", "necrodancer-mcp"]
+      "args": ["--from", "git+https://github.com/JagYayu/necrodancer-mcp.git@v0.4.0", "necrodancer-mcp"]
     }
   }
 }
@@ -120,7 +120,7 @@ There is **no start-run tool and no menu automation**. Other characters, modes a
 
 After a **timeout**, re-read state — do not auto-resend. `accepted:true` or `paused:true` says only that input was accepted; re-read state to see the result. The complete operating checklist and recovery table are in the [agent playbook](docs/agent-playbook.md).
 
-## Tools (41)
+## Tools (50)
 
 ### Core run-control tools (14)
 
@@ -168,9 +168,25 @@ These tools add read-mostly inspection across music and beat timing, autosave/cu
 | Mods, DLC and level data (5) | `nd_list_mods`, `nd_get_mod`, `nd_get_content_availability`, `nd_get_level_info`, `nd_get_level_plan` |
 | Run summary (1) | `nd_get_run_summary` |
 
+### v0.4.0 read-only diagnostics (9)
+
+These nine tools only read getters. They never execute debug commands or Lua, change overlay/performance flags, start or clear the profiler, refocus the window, inject input, request rollback/resync, load replays or edit logs. Optional fields are omitted when their getter is unavailable. All were called live in a paused local single-player run on 2026-12-19 after two live-test → fix rounds; see [v0.4.0 diagnostics](docs/v04-tool-families.md) for exact fields, limits and the fixes.
+
+| Tool | Returns | Limit |
+|---|---|---|
+| `nd_get_debug_state` | `debug_console`, `overlay`, `performance`, `profiler` and `errors` gate/state flags; `error_mods` (up to 30 names) | — |
+| `nd_get_performance` | framerate and tick/render/frame timings; memory_usage, system_ram, and named render_performance values | — |
+| `nd_get_profiler` | active / log-limit flags, log and sample counts, `truncated`, and `recent` frame_time / sample records (`times`, `vm_preview`) | `limit` 1–20, default 5 |
+| `nd_get_state_control` | start / pause / seek / restart / enter-lobby / change-level permission booleans, plus `cooldown_active` | — |
+| `nd_get_window_state` | focused, minimized, maximized, fullscreen, system_ui_visible, window and view dimensions, framerate_limit | — |
+| `nd_get_input_state` | held_keys, pressed_keys (sorted, at most 32 each), frame_index, any_key_pressed, on_screen_keyboard_visible | — |
+| `nd_get_sync_state` | action-buffer turn/buffer ids and pending flags, participant ids, rollback turn bounds, sync/resync flags and optional desync_notification | — |
+| `nd_get_replay_state` | ReplayPlayer flags, plus player_count and replay-level fields when their getters return values | — |
+| `nd_read_log_tail` | line_count, returned, truncated, clipped, lines: `{number, text (≤500 chars), clipped}` | `limit` 1–100, default 20 |
+
 ## Safety model
 
-- **No direct state fields.** The bridge has no endpoint that assigns position, HP, enemy, world or turn state. Observations are read-only; movement and actions use ordinary player input; configuration uses the allowlisted settings API. Two narrow v0.3.0 controls call public game methods after explicit guards: `nd_skip_cutscene` (an active unfinished cutscene in local single-player) and `nd_set_local_coop_count` (local single-player lobby only, async request).
+- **No direct state fields.** The bridge has no endpoint that assigns position, HP, enemy, world or turn state. Observations are read-only; movement and actions use ordinary player input; configuration uses the allowlisted settings API. All nine v0.4.0 diagnostics are getter-only read views. Two narrow v0.3.0 controls call public game methods after explicit guards: `nd_skip_cutscene` (an active unfinished cutscene in local single-player) and `nd_set_local_coop_count` (local single-player lobby only, async request).
 - **Pause before thinking.** Reading a paused view and a paused state is stable. Only the pause-safe actions unpause, and they pause again after observing the result.
 - **The view is not the map.** `unknown` means not revealed, not safe. A path is a route over currently returned floor tiles, not a prediction of enemy movement or hazards.
 - **Fail closed, don't retry blindly.** Invalid targets and paths over 8 steps are rejected before any input. A timeout is ambiguous; read `nd_get_state` first and never resend the same request automatically.
@@ -180,6 +196,7 @@ These tools add read-mostly inspection across music and beat timing, autosave/cu
 
 - **Local single-player only.** No multiplayer or replay-safety claim; no direct assignment of live game state.
 - **Manual start only.** There is no `start_run` tool; the supported path is the lobby All Zones stair. Only game v4.2.1-b5713 / Synchrony 4.2.1 on Windows was tested.
+- **v0.4.0 live evidence is narrow.** All nine diagnostic bridge methods answered in a paused local run after two fix rounds; the profiler log was empty because performance logging was off, and replay state was observed only while inactive. Active-profiler records, active-replay branches and uncommon availability paths remain source/unit-checked. The v0.4 diagnostics add no state-changing tool.
 - **v0.3.0 family tools are not live-tested.** Their getters, guards and caps are source-reviewed at that snapshot and exercised by unit tests plus synthetic Lua fixtures. Field presence and lazy platform data may vary; availability flags are not promises.
 - **Storage is an internal, whitelist-gated API.** Other installs need an explicit user change; re-test after game updates.
 - **A plan is not a safety guarantee.** `get_view` shows only revealed cells; floor-only BFS does not account for entity occupancy, hidden map or future changes. `move_to`'s `reached:false` keeps evidence and never replans. No combat-safety claim.
@@ -193,7 +210,8 @@ These tools add read-mostly inspection across music and beat timing, autosave/cu
 |---|---|
 | [Agent playbook](docs/agent-playbook.md) · [中文](docs/agent-playbook.zh-CN.md) | The short operating checklist: boundaries, happy path, guards and recovery, safe hand-off. |
 | [Mailbox protocol v1](docs/mailbox-protocol.md) · [中文](docs/mailbox-protocol.zh-CN.md) | The wire contract: files, schema, methods, error codes and appendices. |
-| [v0.3.0 tool families](docs/v03-tool-families.md) · [中文](docs/v03-tool-families.zh-CN.md) | The 27 new read-mostly tools: parameters, caps, case-by-case safety guards and what was not live-tested. |
+| [v0.3.0 tool families](docs/v03-tool-families.md) · [中文](docs/v03-tool-families.zh-CN.md) | The 27 v0.3.0 read-mostly tools: parameters, caps, case-by-case safety guards and what was not live-tested. |
+| [v0.4.0 read-only diagnostics](docs/v04-tool-families.md) · [中文](docs/v04-tool-families.zh-CN.md) | The nine new getter-only debug views: fields, bounds, the safety boundary and the two live-test → fix rounds. |
 | [Docs index](docs/README.md) | The map of every document, including the Chinese editions and source-of-truth code paths. |
 | [Research notes](research/phase5-pause-safe-step) · [Tests](tests) | Acceptance observations and executable contract checks. |
 | [NecroDancer Modding Skill](https://github.com/JagYayu/necrodancer-modding-skill) | Source-grounded NecroDancer modding knowledge and the optional usage notes for this bridge. |
@@ -204,18 +222,19 @@ These tools add read-mostly inspection across music and beat timing, autosave/cu
 python -m unittest discover -s tests -v
 ```
 
-- **83 standard-library unit tests** cover the protocol, pause-safe step contract, Phase 6/7 tools, v0.3.0 definitions and Lua module invariants.
+- **87 standard-library unit tests** cover the protocol, pause-safe step contract, Phase 6/7 tools, v0.3.0/v0.4.0 definitions and Lua module invariants.
 - `scripts/smoke_client.py` is an independent stdio smoke client.
-- Source of truth: `necrodancer_mcp/` (server, mailbox, planning, v0.3.0 tool registry), the Lua modules in `deliverable/NecroMCP/scripts/necromcp/` and the mailbox protocol. The mailbox is `%LOCALAPPDATA%\NecroDancer\NecroMCP`.
-- The package is version **0.3.0**. The recorded environment is Windows + game v4.2.1-b5713 + Synchrony 4.2.1.
+- Source of truth: `necrodancer_mcp/` (server, mailbox, planning, v0.3.0/v0.4.0 tool registries), the Lua modules in `deliverable/NecroMCP/scripts/necromcp/` and the mailbox protocol. The mailbox is `%LOCALAPPDATA%\NecroDancer\NecroMCP`.
+- The package is version **0.4.0**. The recorded environment is Windows + game v4.2.1-b5713 + Synchrony 4.2.1.
 
 ## Compatibility and validation
 
 | Area | Verified | Boundary |
 |---|---|---|
 | Core bridge, pause-safe steps, view, settings, planning, inventory, bomb | Real local single-player run on Windows, game v4.2.1-b5713 | One snapshot; no multiplayer/replay test |
-| Protocol errors and edge cases | 83 unit tests and source review | Some branches are source/unit-only (see Known limits) |
+| Protocol errors and edge cases | 87 unit tests and source review | Some branches are source/unit-only (see Known limits) |
 | v0.3.0 API-family tools (27) | Source review, unit/contract tests and synthetic Lua fixtures | Not live game-tested; availability flags and capped/omitted fields apply |
+| v0.4.0 read-only diagnostics (9) | All nine bridge methods called live in a paused local run; two fix rounds; 87 unit tests | Profiler log empty (performance logging off), replay inactive; unusual availability paths source/unit-only |
 | Starting a run | Manual walk to the lobby stair only | No start-run tool, no menu automation |
 | Unlisted versions, characters, modes, languages | Not certified | Re-test after a game update |
 

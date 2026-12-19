@@ -1,13 +1,13 @@
-# Agent 操作手册 — necrodancer-mcp v0.3.0
+# Agent 操作手册 — necrodancer-mcp v0.4.0
 
 **简体中文** · [English](agent-playbook.md) · [README](../README.md) · [邮箱协议](mailbox-protocol.zh-CN.md)
 
-这是给使用已交付 README 和协议的 agent 的简短操作清单。先读 [README](../README.zh-CN.md) 了解安装、白名单前提与 41 个工具的参考（14 核心 + 27 个 v0.3.0 API 家族工具）。v0.3.0 的参数与护栏见 [v0.3.0 工具家族](v03-tool-families.zh-CN.md)；下面只是短规则。
+这是给使用已交付 README 和协议的 agent 的简短操作清单。先读 [README](../README.zh-CN.md) 了解安装、白名单前提与 50 个工具的参考（14 核心 + 27 个 v0.3.0 API 家族工具 + 9 个 v0.4.0 只读诊断）。v0.3.0 的参数与护栏见 [v0.3.0 工具家族](v03-tool-families.zh-CN.md)；九个 getter 的字段、上限与实机证据见 [v0.4.0 只读诊断](v04-tool-families.zh-CN.md)；下面只是短规则。
 
 ## 边界
 
 - 仅本地单人；绝不声称支持多人游戏或回放安全。
-- 允许：读取 state/view/settings/inventory/known map；pause/resume；普通正常管线的玩家动作（方向、wait、具名的 Bomb）；明确允许的用户设置；27 个 v0.3.0 API 家族工具（含下面两个有护栏控制）。本轮没有实机测试新工具：不要把它们的返回说成实机已验证。
+- 允许：读取 state/view/settings/inventory/known map；pause/resume；普通正常管线的玩家动作（方向、wait、具名的 Bomb）；明确允许的用户设置；27 个 v0.3.0 API 家族工具（含下面两个有护栏控制），以及 9 个 v0.4.0 getter-only 诊断。本轮没有实机测试 27 个 v0.3.0 家族工具：不要把它们的返回说成实机已验证。九个 v0.4.0 桥接方法经过两轮修正后全部实机调用过；但 profiler/replay 证据有下面写明的有限边界。
 - 绝不给实时游戏字段赋值（位置、HP、敌人、世界、回合），也不要读隐藏内存。不要编造 action id、seed、start-run 调用或任意设置键。
 - 真正的邮箱只能有一个服务器/所有者。在本 DSH 工作区中使用已有的 custom-necrodancer-mcp connector 工具；不要再启动第二个服务器或复制 connector。
 - 思考前暂停。超时或结果不明后绝不自动重试。
@@ -30,6 +30,15 @@
 - **nd_set_local_coop_count {count:1..4}** 是仅大厅的有护栏请求。拒绝在线、重复窗口、局内与 busy（not_local_single_player / not_in_lobby / busy）。数量已等于 before 时返回 already_at_count:true，否则是异步的：轮询 nd_get_session，不要重发或宣称 applied。
 - 有界列表默认 20，并在支持处报告 truncated：get_chat 1–50、get_blocklist 1–200、list_replays 1–50、list_dungeons 1–50、get_menu 1–20、list_mods 1–50。使用默认值/limit 参数；不要用超过 schema 上限的 max 重试。
 - 只读不保证数据存在：availability:false、failure、unavailable API 或 null 字段都代表不可用，不要补造。工具面没有发聊天、编辑屏蔽名单、提交榜分、加载回放、切换语言、激活菜单或加载 Mod 的操作。
+## v0.4.0 只读诊断 — 短规则
+
+- 九个工具全部只读：nd_get_debug_state、nd_get_performance、nd_get_profiler、nd_get_state_control、nd_get_window_state、nd_get_input_state、nd_get_sync_state、nd_get_replay_state、nd_read_log_tail。它们不打开控制台、不执行 Lua、不切换 overlay、不启停 profiler、不注入输入、不改变 sync/replay 状态。
+- 输入似乎没反应时，先读 nd_get_window_state（focused/minimized）与 nd_get_input_state，再读 nd_get_debug_state 的 error 标志。一次快照里没键不等于按键从未送达。getter 返回 nil 时 any_key_pressed 由 pressed_keys 推导；held 与 pressed 是两个集合。实机按住 Shift 时 held_keys 没列出它——只报告字段实际显示的内容。
+- nd_get_state_control 只是权限布尔：六个 true 加 cooldown_active:false 也不保证动作成功。nd_get_sync_state 报告 action-buffer/rollback/synchronizer 的值，绝不请求 rollback/resync。nd_get_replay_state 报告当前 replay player；未激活时一些可选字段会缺失。
+- nd_get_performance.render_performance 是命名对象；实机快照有 23 个字段。nd_get_profiler 的 log_count:0 可能只是因为性能记录关闭。激活 profiler 记录与激活 replay 的路径没有实机覆盖。
+- nd_get_profiler：limit 1–20，默认 5，只返回日志尾部。nd_read_log_tail：limit 1–100，默认 20；内部读整个日志但只返回有界尾部，报告 line_count/returned/truncated/clipped，结尾换行不算额外一行。
+- 任何超时后都先重新读状态，不要循环重试。
+
 ## 护栏与恢复
 
 - not_in_run：对局结束。不要继续调用控制。回到大厅楼梯（或停止）。get_inventory/get_state/get_view 返回 in_run:false；plan_path 返回 reachable:false/reason not_in_run；move_to/use_bomb/run_steps/step 给出安全的工具错误。
@@ -46,8 +55,8 @@
 - 在对局中：用 `nd_pause {}` 暂停。游戏正常菜单离局：暂停菜单选中「继续游戏」时按 Down 六次，Enter「退出至大厅」，然后 Enter 确认「是」。确认 get_state 返回 `{"in_run":false}`。
 - 恢复已改动的设置并读回；除非用户明确另选，本机的最终已知状态是 music_volume 0、sound_volume 0.4、framerate_limit 120、vsync false。
 - 让旧的 NecroStorageProbe 保持禁用；不要删证据。只在没有在途请求时用 stdin EOF/Ctrl+C 结束你自己的独立服务器。请求挂起时不要删 request.json。
-- 不要动白名单/配置；Storage 权限是用户前提。只报告观察到的结果，并明确标记未验证分支：out_of_bounds、stopped:true 的 run_steps 拒绝，以及 >8 步的上限拒绝，只有单元/源码测试覆盖。27 个 v0.3.0 API 家族工具只有源码审阅与合成 fixture 测试，未实机测试。
+- 不要动白名单/配置；Storage 权限是用户前提。只报告观察到的结果，并明确标记未验证分支：out_of_bounds、stopped:true 的 run_steps 拒绝，以及 >8 步的上限拒绝，只有单元/源码测试覆盖。27 个 v0.3.0 API 家族工具只有源码审阅与合成 fixture 测试，未实机测试。9 个 v0.4.0 诊断方法在两轮修正后于暂停本地对局全部实机调用；profiler 为空（记录关闭）、replay 未激活，因此这些更深分支仍只有源码/单元证据。
 
 ---
 
-下一步：[邮箱协议](mailbox-protocol.zh-CN.md) · [v0.3.0 工具家族](v03-tool-families.zh-CN.md) · [README](../README.zh-CN.md) · [English](agent-playbook.md)
+下一步：[邮箱协议](mailbox-protocol.zh-CN.md) · [v0.3.0 工具家族](v03-tool-families.zh-CN.md) · [v0.4.0 诊断](v04-tool-families.zh-CN.md) · [README](../README.zh-CN.md) · [English](agent-playbook.md)

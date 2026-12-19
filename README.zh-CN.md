@@ -2,10 +2,10 @@
 
 <img src="docs/assets/necromcp-banner.svg" alt="NecroMCP — 面向 Crypt of the NecroDancer 的本地单人桥接" width="100%" />
 
-[![Version](https://img.shields.io/badge/version-v0.3.0-2563eb.svg)](https://github.com/JagYayu/necrodancer-mcp/releases/tag/v0.3.0)
+[![Version](https://img.shields.io/badge/version-v0.4.0-2563eb.svg)](https://github.com/JagYayu/necrodancer-mcp/releases/tag/v0.4.0)
 [![Game snapshot](https://img.shields.io/badge/game-v4.2.1--b5713-8b5cf6.svg)](#兼容性与验证)
 [![Transport](https://img.shields.io/badge/MCP-stdio-2d79c7.svg)](#工作原理)
-[![Tests](https://img.shields.io/badge/tests-83%20passing-22c55e.svg)](#开发)
+[![Tests](https://img.shields.io/badge/tests-87%20passing-22c55e.svg)](#开发)
 [![Scope](https://img.shields.io/badge/scope-local%20single--player%20only-d97706.svg)](#安全模型)
 [![License](https://img.shields.io/badge/license-WTFPL-16a34a.svg)](LICENSE)
 
@@ -15,7 +15,7 @@
 
 ---
 
-NecroMCP 是给 **Crypt of the NecroDancer + Synchrony** 用的一套小型游戏内 Mod 加本地 stdio [Model Context Protocol](https://modelcontextprotocol.io/) 服务器。它让 AI 读取本地单人局的**可见范围视图**、暂停、查看背包、规划一条短路线，并通过游戏自身的输入管线发送普通玩家输入——不修改实时内存或游戏字段。**v0.3.0** 新增 27 个只读为主的 API 家族工具（25 个只读，2 个有护栏控制）和模块化的 Lua 桥接；现在全部 41 个工具都使用 `nd_` 前缀。
+NecroMCP 是给 **Crypt of the NecroDancer + Synchrony** 用的一套小型游戏内 Mod 加本地 stdio [Model Context Protocol](https://modelcontextprotocol.io/) 服务器。它让 AI 读取本地单人局的**可见范围视图**、暂停、查看背包、规划一条短路线，并通过游戏自身的输入管线发送普通玩家输入——不修改实时内存或游戏字段。**v0.4.0** 新增 9 个只读诊断：debug/错误门控、性能、profiler 日志、状态控制权限、窗口与输入、同步、replay 状态，以及有界的游戏日志尾部。**50** 个工具都保留 `nd_` 前缀：14 个核心工具、27 个 v0.3 API 家族工具（25 个只读、2 个有护栏控制），再加上这 9 个 v0.4 诊断。
 
 > **范围：** 仅本地单人。已在 Windows、游戏 **v4.2.1-b5713**、**Synchrony 4.2.1** 上测试。它不是通用 modding API，不承诺多人游戏或回放安全。
 
@@ -44,9 +44,9 @@ flowchart LR
     E -->|"可见游戏状态"| D
 ```
 
-1. **Python MCP 服务器**——`necrodancer_mcp/server.py` 通过 stdio 上的逐行 JSON-RPC 提供 41 个 `nd_*` 工具（14 个核心控制/读取工具，加上 `v03_tools.py` 中的 27 个 v0.3.0 API 家族工具）。它校验参数，并执行本地的确定性 BFS（`planning.py`）。它是同步、单请求服务器：不流水线处理，同一个邮箱也不要启动第二个服务器。
+1. **Python MCP 服务器**——`necrodancer_mcp/server.py` 通过 stdio 上的逐行 JSON-RPC 提供 50 个 `nd_*` 工具（14 个核心控制/读取工具，`v03_tools.py` 中的 27 个 v0.3.0 API 家族工具，以及 `v04_tools.py` 中的 9 个 v0.4.0 只读诊断）。它校验参数，并执行本地的确定性 BFS（`planning.py`）。它是同步、单请求服务器：不流水线处理，同一个邮箱也不要启动第二个服务器。
 2. **文件邮箱**——通过 `Storage.new("NecroMCP", Storage.Location.USER_DATA_TRANSIENT, false)` 位于 `%LOCALAPPDATA%\NecroDancer\NecroMCP`。客户端先写 `request.json.tmp`，再原子重命名为 `request.json`；桥接以同样方式发布 `response.json`。它是协议通道，不是游戏日志。
-3. **游戏内 Lua Mod**——`deliverable/NecroMCP/scripts/main.lua` 是 36 行的启动胶水。实现拆在 `deliverable/NecroMCP/scripts/necromcp/` 下的无副作用工厂模块中（protocol、context、readers、settings、actions、control、requests、mailbox，以及 v0.3.0 的 `v03_readers`）。只有启动文件注册唯一的 `event.tick` 邮箱轮询。暂停安全操作会等待可控制状态与合法节拍窗口，通过 `Input.add` 发送普通输入，观察回合，然后再次暂停。完整的 v1 协议见 [docs/mailbox-protocol.zh-CN.md](docs/mailbox-protocol.zh-CN.md)。
+3. **游戏内 Lua Mod**——`deliverable/NecroMCP/scripts/main.lua` 是 40 行的启动胶水。实现拆在 `deliverable/NecroMCP/scripts/necromcp/` 下的无副作用工厂模块中（protocol、context、readers、settings、actions、control、requests、mailbox，以及 `v03_readers`、`v04_readers`）。只有启动文件注册唯一的 `event.tick` 邮箱轮询。暂停安全操作会等待可控制状态与合法节拍窗口，通过 `Input.add` 发送普通输入，观察回合，然后再次暂停。完整的 v1 协议见 [docs/mailbox-protocol.zh-CN.md](docs/mailbox-protocol.zh-CN.md)。
 
 运行时只需要 Python 标准库。安装包提供 `necrodancer-mcp` 命令入口。
 
@@ -78,13 +78,13 @@ flowchart LR
 不用持久安装直接运行：
 
 ```sh
-uvx --from git+https://github.com/JagYayu/necrodancer-mcp.git@v0.3.0 necrodancer-mcp
+uvx --from git+https://github.com/JagYayu/necrodancer-mcp.git@v0.4.0 necrodancer-mcp
 ```
 
 或者安装：
 
 ```sh
-pip install git+https://github.com/JagYayu/necrodancer-mcp.git@v0.3.0
+pip install git+https://github.com/JagYayu/necrodancer-mcp.git@v0.4.0
 necrodancer-mcp
 ```
 
@@ -95,7 +95,7 @@ necrodancer-mcp
   "mcpServers": {
     "necrodancer-mcp": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/JagYayu/necrodancer-mcp.git@v0.3.0", "necrodancer-mcp"]
+      "args": ["--from", "git+https://github.com/JagYayu/necrodancer-mcp.git@v0.4.0", "necrodancer-mcp"]
     }
   }
 }
@@ -120,7 +120,7 @@ necrodancer-mcp
 
 **超时**后请重新读取状态，不要自动重发。`accepted:true` 或 `paused:true` 只表示输入被接受；要重新读取状态才能看到结果。完整操作清单与恢复表在 [Agent 操作手册](docs/agent-playbook.zh-CN.md)。
 
-## 工具（41 个）
+## 工具（50 个）
 
 ### 核心运行控制工具（14 个）
 
@@ -168,9 +168,25 @@ necrodancer-mcp
 | Mod、DLC 与关卡数据（5） | `nd_list_mods`、`nd_get_mod`、`nd_get_content_availability`、`nd_get_level_info`、`nd_get_level_plan` |
 | 对局总结（1） | `nd_get_run_summary` |
 
+### v0.4.0 只读诊断（9 个）
+
+这九个工具只读取 getter。它们不执行 debug 命令或 Lua、不修改 overlay/性能开关、不启动或清空 profiler、不改变窗口焦点、不注入输入、不请求 rollback/resync、不加载 replay，也不改日志。getter 不可用的可选字段会省略。它们在 2026-12-19 的暂停本地单人运行中全部实机调用过，经过两轮 live-test → fix；准确字段、上限和修正见 [v0.4.0 诊断](docs/v04-tool-families.zh-CN.md)。
+
+| 工具 | 返回 | 上限 |
+|---|---|---|
+| ~nd_get_debug_state~ | ~debug_console~、~overlay~、~performance~、~profiler~、~errors~ 的门/状态标志；~error_mods~（最多 30 个名字） | — |
+| ~nd_get_performance~ | framerate 与 tick/render/frame 时间；memory_usage、system_ram、命名 render_performance 值 | — |
+| ~nd_get_profiler~ | active / log-limit 标志、日志和 sample 计数、~truncated~、~recent~ 的 frame_time / sample 记录（~times~、~vm_preview~） | ~limit~ 1–20，默认 5 |
+| ~nd_get_state_control~ | start / pause / seek / restart / enter-lobby / change-level 权限布尔，加 ~cooldown_active~ | — |
+| ~nd_get_window_state~ | focused、minimized、maximized、fullscreen、system_ui_visible、窗口与视图尺寸、framerate_limit | — |
+| ~nd_get_input_state~ | held_keys、pressed_keys（排序、各自最多 32 个）、frame_index、any_key_pressed、on_screen_keyboard_visible | — |
+| ~nd_get_sync_state~ | action-buffer 回合/buffer id 与 pending 标志、participant ids、rollback 回合边界、sync/resync 标志和可选 desync_notification | — |
+| ~nd_get_replay_state~ | ReplayPlayer 标志，以及 getter 返回值时才有 player_count 与 replay 关卡字段 | — |
+| ~nd_read_log_tail~ | line_count、returned、truncated、clipped、lines：~{number, text（≤500 字符）, clipped}~ | ~limit~ 1–100，默认 20 |
+
 ## 安全模型
 
-- **不直接改状态字段。** 桥接没有赋值位置、HP、敌人、世界或回合状态的接口。观察只读；移动和动作走普通玩家输入；配置走白名单设置 API。v0.3.0 只在明确护栏后提供两个很窄的公开游戏方法控制：`nd_skip_cutscene`（本地单人、进行中且未结束的过场）与 `nd_set_local_coop_count`（仅本地单人大厅，异步请求）。
+- **不直接改状态字段。** 桥接没有赋值位置、HP、敌人、世界或回合状态的接口。观察只读；移动和动作走普通玩家输入；配置走白名单设置 API。九个 v0.4.0 诊断全部是 getter-only 只读视图。v0.3.0 只在明确护栏后提供两个很窄的公开游戏方法控制：`nd_skip_cutscene`（本地单人、进行中且未结束的过场）与 `nd_set_local_coop_count`（仅本地单人大厅，异步请求）。
 - **思考前先暂停。** 读取暂停时的视图与状态是稳定的。只有暂停安全动作会解除暂停，并在观察结果后再次暂停。
 - **视图不是地图。** `unknown` 表示未揭晓，不是安全。路径只是当前返回地板上的路线，不是对敌人移动或危险的预测。
 - **失败即停，不要盲重试。** 无效目标与超过 8 步的路径在输入前就被拒绝。超时含义不确定；先读 `nd_get_state`，绝不自动重发同一请求。
@@ -180,6 +196,7 @@ necrodancer-mcp
 
 - **仅本地单人。** 不承诺多人游戏或回放安全；不直接赋值实时游戏状态。
 - **只能手动开局。** 没有 `start_run` 工具；支持的路径是大厅的全区域楼梯。只在 Windows 的 v4.2.1-b5713 / Synchrony 4.2.1 上测试。
+- **v0.4.0 的实机证据很窄。** 九个诊断桥接方法在暂停的本地对局中通过两轮修正后都返回了回答；但 profiler 日志因性能记录关闭而为空，replay state 仅在未激活时观测。激活 profiler 记录、激活 replay 分支及不常见可用性路径仍是源码/单元测试证据。v0.4 没有新增修改状态的工具。
 - **v0.3.0 家族工具没有实机测试。** 它们的读取器、护栏与上限是在该快照上源码审阅，并由单元测试与合成 Lua fixture 覆盖。字段是否存在、懒加载的平台数据可能变化；可用性标志不是承诺。
 - **Storage 是内部、受白名单约束的 API。** 别的安装需要用户明确修改；游戏更新后要重新测试。
 - **路径不是安全保证。** `get_view` 只显示已揭晓的格；仅地板 BFS 不考虑实体占位、隐藏地图或未来变化。`move_to` 的 `reached:false` 会保留证据，绝不重规划。不承诺战斗安全。
@@ -193,7 +210,8 @@ necrodancer-mcp
 |---|---|
 | [Agent 操作手册](docs/agent-playbook.zh-CN.md) · [English](docs/agent-playbook.md) | 简短操作清单：边界、正常路径、护栏与恢复、安全交接。 |
 | [邮箱协议 v1](docs/mailbox-protocol.zh-CN.md) · [English](docs/mailbox-protocol.md) | 线协议契约：文件、schema、方法、错误码与附录。 |
-| [v0.3.0 工具家族](docs/v03-tool-families.zh-CN.md) · [English](docs/v03-tool-families.md) | 27 个新增只读为主工具：参数、上限、逐项安全护栏与未实机测试的边界。 |
+| [v0.3.0 工具家族](docs/v03-tool-families.zh-CN.md) · [English](docs/v03-tool-families.md) | 27 个 v0.3.0 只读为主工具：参数、上限、逐项安全护栏与未实机测试的边界。 |
+| [v0.4.0 只读诊断](docs/v04-tool-families.zh-CN.md) · [English](docs/v04-tool-families.md) | 9 个新的 getter-only 调试视图：字段、上限、安全边界和两轮 live-test → fix。 |
 | [文档索引](docs/README.md) | 所有文档（含中文版与作为事实来源的代码路径）的导航。 |
 | [研究记录](research/phase5-pause-safe-step) · [测试](tests) | 验收观察与可执行的契约测试。 |
 | [NecroDancer Modding Skill](https://github.com/JagYayu/necrodancer-modding-skill) | 有来源的 NecroDancer modding 知识，以及本桥接的可选使用说明。 |
@@ -204,9 +222,9 @@ necrodancer-mcp
 python -m unittest discover -s tests -v
 ```
 
-- **83 个只用标准库的单元测试**覆盖协议、暂停安全步进契约、Phase 6/7 工具、v0.3.0 定义与 Lua 模块不变量。
+- **87 个只用标准库的单元测试**覆盖协议、暂停安全步进契约、Phase 6/7 工具、v0.3.0/v0.4.0 定义与 Lua 模块不变量。
 - `scripts/smoke_client.py` 是独立的 stdio 冒烟客户端。
-- 事实来源：`necrodancer_mcp/`（服务器、邮箱、规划、v0.3.0 工具注册表）、`deliverable/NecroMCP/scripts/necromcp/` 的 Lua 模块及邮箱协议。邮箱是 `%LOCALAPPDATA%\NecroDancer\NecroMCP`。
+- 事实来源：`necrodancer_mcp/`（服务器、邮箱、规划、v0.3.0/v0.4.0 工具注册表）、`deliverable/NecroMCP/scripts/necromcp/` 的 Lua 模块及邮箱协议。邮箱是 `%LOCALAPPDATA%\NecroDancer\NecroMCP`。
 - 包版本为 **0.3.0**。记录的环境为 Windows + 游戏 v4.2.1-b5713 + Synchrony 4.2.1。
 
 ## 兼容性与验证
@@ -214,8 +232,9 @@ python -m unittest discover -s tests -v
 | 范围 | 已验证 | 边界 |
 |---|---|---|
 | 核心桥接、暂停安全步进、视图、设置、规划、背包、炸弹 | Windows、游戏 v4.2.1-b5713 的真实本地单人运行 | 单一快照；没有多人/回放测试 |
-| 协议错误与边缘情况 | 83 个单元测试与源码审查 | 部分分支只有源码/单元测试（见“已知限制”） |
+| 协议错误与边缘情况 | 87 个单元测试与源码审查 | 部分分支只有源码/单元测试（见“已知限制”） |
 | v0.3.0 API 家族工具（27） | 源码审阅、单元/契约测试与合成 Lua fixture | 未实机测试；以可用性标志与有界/省略字段为准 |
+| v0.4.0 只读诊断（9） | 九个桥接方法在暂停的本地对局中实机调用；两轮修正；87 个单元测试 | profiler 日志为空（性能记录关闭），replay 未激活；不常见可用性仍只有源码/单元证据 |
 | 开始一局 | 仅手动走到大厅楼梯 | 没有 start-run 工具，没有菜单自动化 |
 | 未列出的版本、角色、模式、语言 | 未获认证 | 游戏更新后要重新测试 |
 

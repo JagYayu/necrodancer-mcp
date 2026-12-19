@@ -1,5 +1,7 @@
 # NecroMCP v0.3.0 — API-family tool reference
 
+> **Historical snapshot (v0.3.0).** Counts and the not-live-tested evidence statement below describe that release. The current v0.4.0 surface has 50 tools and 87 tests; see [v0.4.0 read-only diagnostics](v04-tool-families.md) and the [README](../README.md).
+
 **English** · [简体中文](v03-tool-families.zh-CN.md) · [README](../README.md) · [Agent playbook](agent-playbook.md) · [Mailbox protocol](mailbox-protocol.md) · [Docs index](README.md)
 
 This page documents the **27 API-family tools added in NecroMCP v0.3.0**. They join the 14 core run-control tools, giving **41 `nd_*` MCP tools** in total. The external tool name is `nd_` + the bare mailbox method name (for example `nd_get_music` → `get_music`). It is still mailbox protocol version 1 with the same JSON-RPC, envelope and timeout rules.

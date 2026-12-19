@@ -21,8 +21,9 @@ class FakeMailbox:
 
 
 class ServerToolTests(unittest.TestCase):
-    def test_tool_list_has_the_14_core_and_27_v03_tools(self):
+    def test_tool_list_has_the_14_core_27_v03_and_9_v04_tools(self):
         from necrodancer_mcp.v03_tools import NEW_TOOL_NAMES
+        from necrodancer_mcp.v04_tools import NEW_TOOL_NAMES as V04_NEW_TOOL_NAMES
         definitions = _tool_definitions()
         names = [d["name"] for d in definitions]
         self.assertEqual(names, [
@@ -31,8 +32,8 @@ class ServerToolTests(unittest.TestCase):
             "nd_run_steps", "nd_get_settings", "nd_set_setting",
             "nd_plan_path", "nd_move_to", "nd_get_inventory",
             "nd_use_bomb", "nd_get_known_map",
-        ] + list(NEW_TOOL_NAMES))
-        self.assertEqual(len(definitions), 41)
+        ] + list(NEW_TOOL_NAMES) + list(V04_NEW_TOOL_NAMES))
+        self.assertEqual(len(definitions), 50)
         for definition in definitions[14:]:
             self.assertIs(definition["inputSchema"]["additionalProperties"], False)
             self.assertEqual(definition["annotations"]["readOnlyHint"], definition["name"] not in {"nd_skip_cutscene", "nd_set_local_coop_count"})

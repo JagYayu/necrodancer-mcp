@@ -1,5 +1,7 @@
 # NecroMCP v0.3.0 — API 家族工具参考
 
+> **历史快照（v0.3.0）。** 下面的数量与“未实机测试”的证据说明描述的是该版本。当前 v0.4.0 有 50 个工具、87 个测试；见 [v0.4.0 只读诊断](v04-tool-families.zh-CN.md) 和 [README](../README.zh-CN.md)。
+
 **简体中文** · [English](v03-tool-families.md) · [README](../README.zh-CN.md) · [Agent 操作手册](agent-playbook.zh-CN.md) · [邮箱协议](mailbox-protocol.zh-CN.md) · [文档索引](README.md)
 
 本页记录 **NecroMCP v0.3.0 新增的 27 个 API 家族工具**。它们与 14 个核心运行控制工具一起，构成 **41 个 `nd_*` MCP 工具**。外部工具名是 `nd_` 加邮箱裸方法名（例如 `nd_get_music` → `get_music`）。协议仍是邮箱版本 1，沿用相同的 JSON-RPC、响应信封与超时规则。

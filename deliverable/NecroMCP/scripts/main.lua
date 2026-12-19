@@ -12,6 +12,10 @@ local protocol = protocolModule.new(ctx)
 
 local readers = require("NecroMCP.necromcp.readers").new(ctx)
 local v03 = require("NecroMCP.necromcp.v03_readers").new(ctx)
+local v04 = require("NecroMCP.necromcp.v04_readers").new(ctx)
+local diagnosticHandlers = {}
+for name, handler in pairs(v03.handlers) do diagnosticHandlers[name] = handler end
+for name, handler in pairs(v04.handlers) do diagnosticHandlers[name] = handler end
 local settings = require("NecroMCP.necromcp.settings").new(ctx, protocol, readers)
 local actions = require("NecroMCP.necromcp.actions").new(ctx, protocol)
 local state = {
@@ -21,7 +25,7 @@ local state = {
 	pending = nil,
 }
 local control = require("NecroMCP.necromcp.control").new(ctx, protocol, readers, actions, state)
-local requests = require("NecroMCP.necromcp.requests").new(ctx, protocol, readers, settings, actions, control, v03.handlers)
+local requests = require("NecroMCP.necromcp.requests").new(ctx, protocol, readers, settings, actions, control, diagnosticHandlers)
 local mailbox = require("NecroMCP.necromcp.mailbox").new(ctx, protocol, control, requests, state)
 
 local okRegister, registerError = pcall(function()
