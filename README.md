@@ -38,10 +38,10 @@ The core rule remains: observations are read-only; ordinary movement and actions
 
 ## Quick start
 
-**Requirements:** Windows; game v4.2.1-b5713 with Synchrony 4.2.1; Python 3.11+ and uv (or pip); the NecroMCP mod enabled; and explicit permission for the internal system.file.Storage API.
+**Requirements:** Windows; game v4.2.1-b5713 with Synchrony 4.2.1; Python 3.11+ and uv (or pip); the NecroMCP mod enabled; and explicit allowlisting of the privileged modules NecroMCP requires (the mailbox needs system.file.Storage; the full surface also needs core.StandardLibrary and the other names in **Runtime permissions** below).
 
 1. **Install the mod.** Copy mods/NecroMCP into %LOCALAPPDATA%\NecroDancer\mods\NecroMCP. Enable NecroMCP from **Customize → Mods** in game. If an older NecroStorageProbe mod is enabled, disable it first.
-2. **Allow storage.** In Necrodancer64/config.json add system.file.Storage to wos.game.mods.scriptWhitelist (and not to scriptBlacklist). The repository never edits your game config.
+2. **Allowlist the privileged modules.** Edit `Necrodancer64/config.json` → `wos.game.mods`: see **Runtime permissions** below. A stock whitelist is insufficient and its `necro.mod.*` blacklist vetoes four required modules; this machine ran with `scriptWhitelist:["*"]`, `scriptBlacklist:[]`. The repository never edits your config.
 3. **Run the server.** Use exactly one command per MCP host:
    - No persistent install: uvx --from git+https://github.com/JagYayu/necrodancer-mcp.git necrodancer-mcp
    - Or: pip install git+https://github.com/JagYayu/necrodancer-mcp.git, then command necrodancer-mcp
@@ -59,6 +59,32 @@ The core rule remains: observations are read-only; ordinary movement and actions
 
 After a timeout, re-read state — do not auto-resend. The [agent playbook](docs/agent-playbook.md) has the complete checklist and recovery table. Every argument, default and warning for all 79 tools is in the [tool reference](docs/tool-reference.md).
 
+### Runtime permissions (read before expecting every tool)
+
+NecroMCP is an internal-API bridge, not a stock-permission mod. In the 4.2.1 `dump/config.json`, `wos.game.mods.scriptWhitelist` allows `necro.*` and a short list of `system.*` modules, and `scriptBlacklist` contains `necro.mod.*`. NecroMCP directly requires **15 modules outside that whitelist**:
+
+```text
+core.ScriptLoader
+core.StandardLibrary
+necro.mod.AssetMod
+necro.mod.ModApproval
+necro.mod.ModDependency
+necro.mod.Mods
+system.debug.DebugUtilities
+system.debug.Errors
+system.debug.Evaluator
+system.debug.Performance
+system.debug.Profiler
+system.file.Storage
+system.game.Session
+system.game.Window
+system.mod.ModLoader
+```
+
+`scriptBlacklist` wins over `scriptWhitelist` (`ModScriptProvider.lua:68-93`); an exact whitelist therefore also needs `necro.mod.*` removed from the blacklist. This machine’s tested `Necrodancer64/config.json` had `scriptWhitelist:["*"]`, `scriptBlacklist:[]`, which is why all live results passed — a stock config is not proven equivalent. The mod never edits config: set these names (or the wildcard) yourself and restart. `system.file.Storage` alone starts the mailbox but later tools report `api_unavailable`.
+
+`getfenv` is not available as a mod global (`ScriptLoader.lua:60-72,306-310`). The reload/error helpers call the `std.getfenv` field of `require("core.StandardLibrary")` (`StandardLibrary.lua:31`); that module is subject to the same whitelist.
+
 ## Safety model
 
 - Ordinary observation is read-only. The bridge never directly assigns position, HP, enemy, world or turn fields; movement and normal actions use gameInput.add. Configuration is limited to the allowlisted settings.
@@ -66,7 +92,7 @@ After a timeout, re-read state — do not auto-resend. The [agent playbook](docs
 - **Privileged exceptions are deliberate.** nd_run_debug_command is console-gated and disqualifies leaderboards for the session. nd_menu_action invokes real menu entry callbacks and can change navigation/state. nd_set_character_soundtrack changes a persisted preference; restore it. ⚠ nd_run_lua can read or modify client files; it is not a sandbox.
 - **The view is not the map.** unknown means not revealed, not safe. A plan is a floor-only route over currently returned tiles — not a prediction of enemies or hazards.
 - **Fail closed.** Invalid targets, caps and argument mismatches are rejected before any mailbox request. A timeout is ambiguous; re-read state first.
-- **Whitelist is your decision.** system.file.Storage is an internal, whitelist-gated API. The repository never edits your config.json.
+- **Whitelist is your decision.** NecroMCP requires 15 privileged modules (listed under **Runtime permissions**), including system.file.Storage and core.StandardLibrary. The repository never edits your config.json. This test machine used a wildcard whitelist; do not generalize that to stock config.
 
 ## Known limits
 

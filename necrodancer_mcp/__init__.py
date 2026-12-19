@@ -1,3 +1,3 @@
 """Local single-player NecroDancer MCP bridge and file mailbox transport."""
 
-__version__ = "0.7.0"
+__version__ = "1.0.0"

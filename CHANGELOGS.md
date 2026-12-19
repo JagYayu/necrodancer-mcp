@@ -1,3 +1,15 @@
+## v1.0.0 — 2026-12-19
+
+### Corrected
+
+- **Runtime permissions audit.** The 4.2.1 default `wos.game.mods.scriptWhitelist` allows `necro.*` and a short `system.*` list while its `scriptBlacklist` contains `necro.mod.*`. NecroMCP directly requires 15 modules outside that whitelist: `core.ScriptLoader`, `core.StandardLibrary`, `necro.mod.AssetMod`, `necro.mod.ModApproval`, `necro.mod.ModDependency`, `necro.mod.Mods`, `system.debug.DebugUtilities`, `system.debug.Errors`, `system.debug.Evaluator`, `system.debug.Performance`, `system.debug.Profiler`, `system.file.Storage`, `system.game.Session`, `system.game.Window`, `system.mod.ModLoader`. The blacklist wins (`ModScriptProvider.lua:68-93`), so an exact whitelist must also remove `necro.mod.*`. All live evidence so far was collected with `scriptWhitelist:["*"]` / `scriptBlacklist:[]` in the 64-bit game config; a stock config is not proven and is now explicitly marked so. The repository never edits config.
+- `getfenv` is not a normal mod global. The reload/error helpers use the `std.getfenv` field from `require("core.StandardLibrary")`; that module is whitelist-gated too (`StandardLibrary.lua:31`, `ScriptLoader.lua:60-72,306-310`). No implementation change was needed.
+- READMEs, both agent playbooks, both tool-reference scope lines, the Skill NecroMCP reference, Lua topic and troubleshooting table now carry the audit. **No tool definitions or Lua code changed in this release.**
+
+### Changed
+
+- Release metadata and smoke client now report 1.0.0. Still 79 `nd_*` tools, 104 tests, 66-line main.lua plus 18 inert modules, one event.tick registration.
+
 # NecroMCP changelogs
 
 All release history lives here. Newest entries first. The root READMEs describe the current surface and deliberately contain no version badge or release pin.

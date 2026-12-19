@@ -63,7 +63,7 @@
 - 在对局中：用 `nd_pause {}` 暂停。游戏正常菜单离局：暂停菜单选中「继续游戏」时按 Down 六次，Enter「退出至大厅」，然后 Enter 确认「是」。确认 get_state 返回 `{"in_run":false}`。
 - 恢复已改动的设置并读回；除非用户明确另选，本机的最终已知状态是 music_volume 0、sound_volume 0.4、framerate_limit 120、vsync false。
 - 让旧的 NecroStorageProbe 保持禁用；不要删证据。只在没有在途请求时用 stdin EOF/Ctrl+C 结束你自己的独立服务器。请求挂起时不要删 request.json。
-- 不要动白名单/配置；Storage 权限是用户前提。只报告观察到的结果，并明确标记未验证分支：out_of_bounds、stopped:true 的 run_steps 拒绝，以及 >8 步的上限拒绝，只有单元/源码测试覆盖。27 个 API 家族工具只有源码审阅与合成 fixture 测试，未实机测试。9 个诊断方法在两轮修正后于暂停本地对局全部实机调用；profiler 为空（记录关闭）、replay 未激活，因此这些更深分支仍只有源码/单元证据。当前 view/action/DebugCommand 的实机证据记录在 [v05 参考](tool-reference.zh-CN.md) 与维护者 research 记录中。
+- 不要动白名单/配置；完整的 15 个模块权限前提见 README 的 **运行权限** 一节。不要声称默认配置能通过：全部实机证据都在 `scriptWhitelist:["*"]` / `scriptBlacklist:[]` 下采集。只报告观察到的结果，并明确标记未验证分支：out_of_bounds、stopped:true 的 run_steps 拒绝，以及 >8 步的上限拒绝，只有单元/源码测试覆盖。27 个 API 家族工具只有源码审阅与合成 fixture 测试，未实机测试。9 个诊断方法在两轮修正后于暂停本地对局全部实机调用；profiler 为空（记录关闭）、replay 未激活，因此这些更深分支仍只有源码/单元证据。当前 view/action/DebugCommand 的实机证据记录在 [v05 参考](tool-reference.zh-CN.md) 与维护者 research 记录中。
 
 ---
 

@@ -2,7 +2,7 @@
 
 这是当前 **79 个 `nd_*` 工具**的唯一中文工具参考。完整参数表、每个参数的逐字英文说明与注解由当前 `necrodancer_mcp` 注册表生成，见 [English tool reference](tool-reference.md)；本文给出完整分类、中文用途和 v0.6/v0.7 方法的要点。发布历史只放在 [CHANGELOGS.zh-CN.md](../CHANGELOGS.zh-CN.md)。
 
-范围：本地单人；已测 Windows + game v4.2.1-b5713 / Synchrony 4.2.1。`readOnlyHint` 不等于“无副作用”的许可保证；⚠ 工具要特别小心。
+范围：本地单人；已测 Windows + game v4.2.1-b5713 / Synchrony 4.2.1。`readOnlyHint` 不等于“无副作用”的许可保证；⚠ 工具要特别小心。 完整工具面需要 [README](../README.zh-CN.md) 的“运行权限”中列出的 15 个特权模块；全部实机证据采集时使用通配符白名单，不是默认配置。
 
 ## 13 个核心运行控制/观察/规划工具
 

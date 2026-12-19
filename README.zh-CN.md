@@ -38,10 +38,10 @@ NecroMCP 是一个小型游戏内 Mod 加本地 stdio [Model Context Protocol](h
 
 ## 快速开始
 
-**环境要求：** Windows；游戏 v4.2.1-b5713 + Synchrony 4.2.1；Python 3.11+ 和 uv（或 pip）；已启用的 NecroMCP Mod；并明确允许内部 API system.file.Storage。
+**环境要求：** Windows；游戏 v4.2.1-b5713 + Synchrony 4.2.1；Python 3.11+ 和 uv（或 pip）；已启用的 NecroMCP Mod；并明确将 NecroMCP 依赖的特权模块加入白名单（mailbox 需要 system.file.Storage；完整工具面还需要 core.StandardLibrary 等，见下方“运行权限”）。
 
 1. **安装 Mod。** 把 mods/NecroMCP 复制到 %LOCALAPPDATA%\NecroDancer\mods\NecroMCP，在游戏 **自定义 → 模组** 启用 NecroMCP。若还启用了旧 NecroStorageProbe，请先停用。
-2. **允许 storage。** 在游戏目录 Necrodancer64/config.json 的 wos.game.mods.scriptWhitelist 加入 system.file.Storage，并不要列在 scriptBlacklist。本仓库不会改你的游戏配置。
+2. **允许这些特权模块。** 编辑 `Necrodancer64/config.json` → `wos.game.mods`，见下方“运行权限”。默认白名单不够，而且其中的 `necro.mod.*` 黑名单会否决四个必需模块；本机实测用的是 `scriptWhitelist:["*"]`、`scriptBlacklist:[]`。本仓库不会改你的配置。
 3. **运行服务器。** 一个 MCP host 只启动一个：无持久安装用 uvx --from git+https://github.com/JagYayu/necrodancer-mcp.git necrodancer-mcp；或 pip install git+https://github.com/JagYayu/necrodancer-mcp.git 后 command 为 necrodancer-mcp。通用配置：{"mcpServers":{"necrodancer-mcp":{"command":"uvx","args":["--from","git+https://github.com/JagYayu/necrodancer-mcp.git","necrodancer-mcp"]}}。诊断输出走 stderr；不要让两个服务器共用同一个 mailbox。
 4. **手动开一局，再暂停。** 单人大厅默认出生后，测试路径是 下、下、左，然后在全区域楼梯上等约 1.5 秒；轮询 nd_get_state 直到 in_run 为 true 后立刻 nd_pause。可以用 nd_menu_action 操作当前菜单的真实条目（例如暂停 → 自定义 → 模组）；目前仍然没有专门 start-run 工具，开始一局要走到大厅楼梯。
 5. **遵循安全循环。**
@@ -55,6 +55,32 @@ NecroMCP 是一个小型游戏内 Mod 加本地 stdio [Model Context Protocol](h
 
 超时后先重读状态，绝不自动重发。完整检查表与恢复表在 [Agent 操作手册](docs/agent-playbook.zh-CN.md)；所有 79 个工具的参数、默认值、警告在 [工具参考](docs/tool-reference.zh-CN.md)。
 
+### 运行权限（先读，否则很多工具会不可用）
+
+NecroMCP 是内部 API 桥，不是普通权限 mod。4.2.1 的 `dump/config.json` 中，`wos.game.mods.scriptWhitelist` 允许 `necro.*` 与少数 `system.*`，`scriptBlacklist` 包含 `necro.mod.*`。NecroMCP 还直接 require 了 **15 个不在该白名单里的模块**：
+
+```text
+core.ScriptLoader
+core.StandardLibrary
+necro.mod.AssetMod
+necro.mod.ModApproval
+necro.mod.ModDependency
+necro.mod.Mods
+system.debug.DebugUtilities
+system.debug.Errors
+system.debug.Evaluator
+system.debug.Performance
+system.debug.Profiler
+system.file.Storage
+system.game.Session
+system.game.Window
+system.mod.ModLoader
+```
+
+`scriptBlacklist` 优先于 `scriptWhitelist`（`ModScriptProvider.lua:68-93`）；用精确白名单时，还要把 `necro.mod.*` 从黑名单删掉。本机实测用的 `Necrodancer64/config.json` 是 `scriptWhitelist:["*"]`、`scriptBlacklist:[]` —— 所以全部实机通过，不能用它证明默认配置也通过。mod 不会改配置：请自行设置（白名单或通配符）并重启。只加 `system.file.Storage` 能启动 mailbox，但后续工具会 `api_unavailable`。
+
+`getfenv` 不是普通 mod 的全局函数（`ScriptLoader.lua:60-72,306-310`）。reload/错误读取调用的是 `require("core.StandardLibrary")` 返回表中的 `std.getfenv`（`StandardLibrary.lua:31`），同样受这个白名单约束。
+
 ## 安全模型
 
 - 普通观察只读。桥从不直接赋值位置、HP、敌人、世界或回合字段；移动和普通行动用 gameInput.add；设置仅限白名单。
@@ -62,7 +88,7 @@ NecroMCP 是一个小型游戏内 Mod 加本地 stdio [Model Context Protocol](h
 - **强接口是明确例外。** nd_run_debug_command 有控制台门控并让本次会话排行榜失效；nd_menu_action 调用真实菜单条目回调，可能改变导航/状态；nd_set_character_soundtrack 会写持久偏好，记得恢复；⚠ nd_run_lua 可读改客户端文件，不是沙箱。
 - **视图不是地图。** unknown 只表示未揭晓，并非安全；路径只是当前可见地板上的路线，不预测敌人或危险。
 - **失败就关闭。** 非法目标、超过上限或参数不匹配会在任何 mailbox 请求前被拒；超时语义不明确，先重读状态。
-- **白名单由你决定。** system.file.Storage 是内部的白名单 API，本仓库不改你的 config.json。
+- **白名单由你决定。** NecroMCP 需要 15 个特权模块（见“运行权限”），包括 system.file.Storage 与 core.StandardLibrary。本仓库不改你的 config.json。本机实测用了通配符白名单，不能据此认为默认配置也通过。
 
 ## 已知限制
 

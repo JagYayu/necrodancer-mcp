@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "necrodancer-mcp"
-version = "0.7.0"
+version = "1.0.0"
 description = "Local single-player stdio MCP bridge for Crypt of the NecroDancer / Synchrony"
 readme = "README.md"
 requires-python = ">=3.11"

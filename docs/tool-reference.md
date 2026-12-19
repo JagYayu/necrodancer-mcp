@@ -2,7 +2,7 @@
 
 This is the single maintained reference for all **79** current `nd_*` MCP tools. Tool descriptions, argument names and annotations below are generated from the live `necrodancer_mcp` tool registry; the Lua / mailbox ground truth is in [the mailbox protocol](mailbox-protocol.md). Update this file in the same change whenever a tool contract changes. Release history lives only in [CHANGELOGS.md](../CHANGELOGS.md).
 
-> Scope: local single-player only. Tested game snapshot v4.2.1-b5713 / Synchrony 4.2.1. Read-only means no game state is changed; state-changing tools are called out below. ⚠ marks tools that deserve extra care.
+> Scope: local single-player only. Tested game snapshot v4.2.1-b5713 / Synchrony 4.2.1. Read-only means no game state is changed; state-changing tools are called out below. ⚠ marks tools that deserve extra care. The full surface requires the 15 privileged modules listed in the [README Runtime permissions](../README.md) section; all live evidence was collected with a wildcard whitelist, not a stock config.
 
 ## Core run-control, observation and planning (13)
 

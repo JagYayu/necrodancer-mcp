@@ -1,3 +1,15 @@
+## v1.0.0 — 2026-12-19
+
+### 更正
+
+- **运行权限审计。** 4.2.1 的默认 `wos.game.mods.scriptWhitelist` 允许 `necro.*` 与少数 `system.*`，`scriptBlacklist` 则含 `necro.mod.*`。NecroMCP 还直接 require 了 15 个不在白名单里的模块：`core.ScriptLoader`、`core.StandardLibrary`、`necro.mod.AssetMod`、`necro.mod.ModApproval`、`necro.mod.ModDependency`、`necro.mod.Mods`、`system.debug.DebugUtilities`、`system.debug.Errors`、`system.debug.Evaluator`、`system.debug.Performance`、`system.debug.Profiler`、`system.file.Storage`、`system.game.Session`、`system.game.Window`、`system.mod.ModLoader`。黑名单优先（`ModScriptProvider.lua:68-93`），所以用精确白名单时还必须删掉 `necro.mod.*`。此前全部实机证据都是用 64 位游戏配置的 `scriptWhitelist:["*"]` / `scriptBlacklist:[]` 采集的；默认配置未获证明，现在明确标出。本仓库从不改你的配置。
+- `getfenv` 不是普通 mod 全局函数；reload/错误读取用的是 `require("core.StandardLibrary")` 返回的 `std.getfenv` 字段。该模块同样受白名单约束（`StandardLibrary.lua:31`、`ScriptLoader.lua:60-72,306-310`）。实现行为无需更改。
+- README（中英）、两份 agent playbook、中英工具参考的范围说明、Skill 的 NecroMCP 参考/Lua 主题/故障排查表均已加入此次审计。**本版本未改工具定义或 Lua 代码。**
+
+### 变更
+
+- 版本元数据与 smoke client 报告 1.0.0。仍是 79 个 `nd_*` 工具、104 个测试、66 行 main.lua + 18 个惰性模块、一次 event.tick 注册。
+
 # NecroMCP 版本变更
 
 所有版本历史集中在这里，最新版本在前。根 README 只描述当前能力，不放版本徽章或版本固定的安装串。
