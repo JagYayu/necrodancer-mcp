@@ -23,13 +23,14 @@ STATE_CHANGING = {"nd_set_character_soundtrack", "nd_menu_action", "nd_run_lua"}
 
 
 class V06RegistryContract(unittest.TestCase):
-    def test_72_tools_add_21_v06_definitions(self):
+    def test_79_tools_add_21_v06_definitions(self):
         definitions = _tool_definitions()
         names = [d["name"] for d in definitions]
-        self.assertEqual(len(names), 72)
-        self.assertEqual(len(set(names)), 72)
+        self.assertEqual(len(names), 79)
+        self.assertEqual(len(set(names)), 79)
         self.assertEqual(tuple(v06_tools.NEW_TOOL_NAMES), tuple(V06_NAMES))
-        self.assertEqual(names[-21:], V06_NAMES)
+        start = names.index(V06_NAMES[0])
+        self.assertEqual(names[start:start + 21], V06_NAMES)
         by_name = {d["name"]: d for d in definitions}
         for name in V06_NAMES:
             self.assertIs(by_name[name]["inputSchema"]["additionalProperties"], False, name)

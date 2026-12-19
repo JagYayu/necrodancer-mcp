@@ -1,6 +1,6 @@
 # NecroMCP 工具参考（中文）
 
-这是当前 **72 个 `nd_*` 工具**的唯一中文工具参考。完整参数表、每个参数的逐字英文说明与注解由当前 `necrodancer_mcp` 注册表生成，见 [English tool reference](tool-reference.md)；本文给出完整分类、中文用途和 v0.6 方法的要点。发布历史只放在 [CHANGELOGS.zh-CN.md](../CHANGELOGS.zh-CN.md)。
+这是当前 **79 个 `nd_*` 工具**的唯一中文工具参考。完整参数表、每个参数的逐字英文说明与注解由当前 `necrodancer_mcp` 注册表生成，见 [English tool reference](tool-reference.md)；本文给出完整分类、中文用途和 v0.6/v0.7 方法的要点。发布历史只放在 [CHANGELOGS.zh-CN.md](../CHANGELOGS.zh-CN.md)。
 
 范围：本地单人；已测 Windows + game v4.2.1-b5713 / Synchrony 4.2.1。`readOnlyHint` 不等于“无副作用”的许可保证；⚠ 工具要特别小心。
 
@@ -103,8 +103,22 @@
 - `nd_menu_action` 不是“任意 UI 点击器”，只对当前菜单的实际条目执行 select/activate/back 等并复用真实 action 回调。
 - `nd_run_lua` 是 ⚠ 内部 API：通过 `core.StandardLibrary.loadstring` 动态执行；它不是安全沙箱。它会用 `debug.sethook` 限步数，调用参数用 Lua varargs `...`。
 
+
+## 7 个 v0.7 新工具（场景命令 / 重载 / 事件追踪）
+
+- `nd_scenario_spawn` | entity_type, dx, dy, attributes → 调用内置 DebugCommands.spawn；需 DebugEval 门控与单人局，使用后本会话排行榜失效。改用 query_entities / get_entity 验证。
+- `nd_scenario_goto_level` | level_number(1–999) → 内置 DebugCommands.level；实机 1→2→1 成功（turn 归零）。
+- `nd_scenario_select_character` | character 实体类型名 → 内置 DebugCommands.char。只改大厅的下一局选择，不会把当前 run 的角色变成另一个人；用 nd_get_character_select 确认。
+- `nd_scenario_set_time_scale` | factor 0.05–20 → 内置 DebugCommands.timeScale；写 room TEMPO_MULTIPLIER。用 nd_get_time_scale 读回，1 恢复。
+- `nd_reload_mod` | name → 重载已挂载的未打包 Mod（modLoader.loadMods 路径）；在 run 中必须先暂停。不是事务：返回 before/after/loader_errors；之后调用 nd_get_mod_load_report 确认仍挂载。若 nd_trace_events 激活，先 stop。实机执行 NECROMCP 自卸载→重挂成功。
+- `nd_get_mod_load_report` | name → mounted/enabled/version/namespace/priority/package/path/loaded_script_count、load_errors、pending_changes、valid_version_loaded 等；只读。
+- `nd_trace_events` | action=start/read/stop/clear。start 可给 events（最多64个名字）和 max_events（1–1000，默认200，保留最新环形缓冲）；read 可用 since_seq、limit；stop 恢复 selector.__index.fire。返回 seq/retained/dropped 和每条 seq/event/args/duration_ms。
+
+另：`nd_list_enums` / `nd_get_enum` 的枚举记录增加 `accepted_names` 和 `preview_values`（前5项，include_values 时全量）；`nd_get_event_handlers` 的 handler 行新增 `mod`，可按 mod 过滤。
+
 ## 实机证据边界
 
-v0.6 的 21 个新工具都在本地单人游戏里至少调用过一次；最后重载后，`nd_get_entity` 默认简化响应从超时 >15s 降到 ~0.25s（仍须先指定 `component` 读取字段），`nd_run_lua` 验证了标准库、varargs、多返回、预算中止与语法错误，`nd_act {action_id:11}` 在节拍窗口生成了 BombLit 并消耗 Bomb。profiler-active、active-replay、异常平台数据仍是源码/单元测试范围。
+v0.6 的 21 个新工具都在本地单人游戏里至少调用过一次；最后重载后，`nd_get_entity` 默认简化响应从超时 >15s 降到 ~0.25s（仍须先指定 `component` 读取字段），`nd_run_lua` 验证了标准库、varargs、多返回、预算中止与语法错误，`nd_act {action_id:11}` 在节拍窗口生成了 BombLit 并消耗 Bomb。
+v0.7 的新增能力在暂停的本地单人局中实测：枚举 accepted_names/preview_values、事件过滤、timeScale 1→2→1、spawn Bat 87→88、goto level 2→1、select_character 仅改大厅选择、trace 的 start/read/since_seq/limit/clear/stop（20 条环形缓冲、dropped 增长、stop 后 seq 不变、恢复1个 wrapper）以及 nd_reload_mod 自卸载→重挂成功。事件名省略=全部事件及活跃 profiler/replay 等分支仍是源码/单元测试范围。
 
 见 [Agent 操作手册](agent-playbook.zh-CN.md) 与 [Mailbox 协议](mailbox-protocol.zh-CN.md)。

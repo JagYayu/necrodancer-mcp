@@ -2,6 +2,30 @@
 
 所有版本历史集中在这里，最新版本在前。根 README 只描述当前能力，不放版本徽章或版本固定的安装串。
 
+## v0.7.0 — 2026-12-19
+
+### 新增
+
+- **7 个场景、重载与事件追踪工具**（共 79 个 nd_*）。四个场景助手调用内置 DebugCommands：nd_scenario_spawn、nd_scenario_goto_level、nd_scenario_select_character（只改大厅下一局选择）、nd_scenario_set_time_scale。nd_reload_mod 通过 ModLoader.loadMods 重载已挂载的未打包 Mod；nd_get_mod_load_report 读取挂载/启用/版本/脚本计数/加载错误；nd_trace_events 用 start/read/clear/stop 包装 selector fire，保留有界环形缓冲（max_events 1–1000，默认 200），带 seq/args/duration_ms 和 dropped 计数。
+- 枚举记录新增 accepted_names 与 preview_values（前 5 个；include_values=true 时为全量）。事件处理器行新增 mod 字段，nd_get_event_handlers 可按 mod 过滤。
+- 唯一工具参考覆盖全部 79 个工具，包括新增场景/重载/追踪组及实机证据边界。
+
+### 实机修正
+
+- nd_reload_mod 最初报 "could not locate ModLoader reloadPending table"：reloadPending 是文件作用域全局量，isExactModLoaded 使用它，并非 loadMods 的 upvalue。修复后用 std.getfenv(modLoader.loadMods).reloadPending 查找并调用 ModLoader.loadMods；NecroMCP 自热重载实机成功，下一份报告显示 mounted 0.7.0 且无加载错误。
+- nd_trace_events 起初把 action 字段也传给动作参数校验。现在 handler 先剔除 action。实机：tick 追踪保留 20 条、dropped 增长，read(since_seq)/limit 正常，clear 重置 seq，stop 恢复 1 个 wrapper 且 seq 不再增长；未知事件名被拒绝。
+- 修正 nd_scenario_select_character 描述：DebugCommands.char 改的是大厅的下一局选择，而不是当前 run 的 Cadence 实体。
+- 实机还验证了 Action.Special 的 accepted_names/preview_values（18 个值）、事件 handler 的 mod 过滤、timeScale 1→2→1、spawn Bat（实体 87→88）和 goto level 2→1。
+
+### 变更
+
+- 104 个标准库单元测试；main.lua 66 行 + 18 个惰性模块（19 个 Lua 文件），仍只有一次 event.tick 注册。
+- 新增 7 个 v0.7 工具的契约测试；枚举与事件处理器过滤均为增量，没有移除旧工具。
+
+### 边界
+
+- 仅本地单人。场景助手共享 DebugCommand 门控并使本会话排行榜失效；nd_reload_mod 不是事务，run 中要求暂停状态。省略 events（全部事件）的追踪、激活的 profiler/replay 及罕见错误分支仍只有源码/单元证据。
+
 ## v0.6.0 — 2026-12-19
 
 ### 新增

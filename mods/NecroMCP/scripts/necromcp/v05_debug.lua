@@ -181,7 +181,7 @@ function M.new(ctx, protocol)
 			return nil, "internal_error", "debug command handler returned no result"
 		end
 	end
-	return { handlers = handlers }
+	return { handlers = handlers, run = runDebugCommand }
 end
 
 return M

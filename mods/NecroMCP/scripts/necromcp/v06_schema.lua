@@ -374,6 +374,36 @@ function M.new(ctx)
 		return found
 	end
 
+	local function enumAcceptedNames(all, chosen)
+		local accepted = { chosen.name }
+		local suffixAt = 1
+		while true do
+			local dot = chosen.name:find(".", suffixAt, true)
+			if dot == nil then break end
+			suffixAt = dot + 1
+			local suffix = chosen.name:sub(suffixAt)
+			if #suffix > 0 then
+				local matches = 0
+				for i = 1, #all do
+					local candidate = all[i].name
+					if candidate == suffix or candidate:sub(-#suffix - 1) == "." .. suffix then
+						matches = matches + 1
+						if matches > 1 then break end
+					end
+				end
+				if matches == 1 then accepted[#accepted + 1] = suffix end
+			end
+		end
+		return accepted
+	end
+
+	local function enumPreview(enum, count)
+		local entries = enumEntries(enum)
+		local preview = {}
+		for i = 1, math.min(#entries, count) do preview[i] = entries[i] end
+		return preview
+	end
+
 	local function listEnums(params)
 		if not allowed(params, { query = true, include_values = true, offset = true, limit = true }) then
 			return nil, "invalid_params", "list_enums accepts only query, include_values, offset and limit"
@@ -396,8 +426,8 @@ function M.new(ctx)
 		local page = {}
 		for i = offset + 1, math.min(#matched, offset + limit) do
 			local entry = matched[i]
-			local rec = { name = entry.name, kind = enumKind(entry.enum), value_count = #(entry.enum.valueList or {}) }
-			if includeValues then rec.values = enumEntries(entry.enum) end
+			local rec = { name = entry.name, kind = enumKind(entry.enum), value_count = #(entry.enum.valueList or {}), accepted_names = enumAcceptedNames(all, entry) }
+			if includeValues then rec.values = enumEntries(entry.enum) else rec.preview_values = enumPreview(entry.enum, 5) end
 			page[#page + 1] = rec
 		end
 		return { total = #matched, offset = offset, returned = #page, truncated = offset + #page < #matched, enums = page, scan_budget_exhausted = #all >= 15000 }
@@ -422,7 +452,7 @@ function M.new(ctx)
 			if exact == nil and #suffix > 1 then return nil, "ambiguous_enum", "enum name is ambiguous; candidates: " .. table.concat(names, ", ") end
 			return nil, "not_found", "enum not found: " .. name
 		end
-		local out = { name = chosen.name, kind = enumKind(chosen.enum), value_count = #(chosen.enum.valueList or {}), values = enumEntries(chosen.enum) }
+		local out = { name = chosen.name, kind = enumKind(chosen.enum), value_count = #(chosen.enum.valueList or {}), accepted_names = enumAcceptedNames(all, chosen), values = enumEntries(chosen.enum) }
 		local pretty = chosen.enum.prettyNames or {}
 		local data = chosen.enum.data or {}
 		for i = 1, #out.values do

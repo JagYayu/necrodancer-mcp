@@ -1,6 +1,6 @@
 # NecroMCP tool reference
 
-This is the single maintained reference for all **72** current `nd_*` MCP tools. Tool descriptions, argument names and annotations below are generated from the live `necrodancer_mcp` tool registry; the Lua / mailbox ground truth is in [the mailbox protocol](mailbox-protocol.md). Update this file in the same change whenever a tool contract changes. Release history lives only in [CHANGELOGS.md](../CHANGELOGS.md).
+This is the single maintained reference for all **79** current `nd_*` MCP tools. Tool descriptions, argument names and annotations below are generated from the live `necrodancer_mcp` tool registry; the Lua / mailbox ground truth is in [the mailbox protocol](mailbox-protocol.md). Update this file in the same change whenever a tool contract changes. Release history lives only in [CHANGELOGS.md](../CHANGELOGS.md).
 
 > Scope: local single-player only. Tested game snapshot v4.2.1-b5713 / Synchrony 4.2.1. Read-only means no game state is changed; state-changing tools are called out below. ⚠ marks tools that deserve extra care.
 
@@ -83,7 +83,7 @@ Set one of the explicit allowlisted user settings using the game's settings API 
 
 **Arguments:**
 - `name` (string, required) — 
-- `value` (object, required) — A finite number in [0,1] on the 0.05 grid for music_volume/sound_volume, or a JSON boolean for vsync.
+- `value` (any, required) — A finite number in [0,1] on the 0.05 grid for music_volume/sound_volume, or a JSON boolean for vsync.
 
 _Annotations: readOnlyHint=false, destructiveHint=false, idempotentHint=true, openWorldHint=false._
 
@@ -531,7 +531,7 @@ _Annotations: readOnlyHint=true, destructiveHint=false, idempotentHint=true, ope
 
 ### `nd_list_enums` — List enum objects discovered in the loaded Lua runtime
 
-Read-only index of enum tables created with enum.sequence/enum.string/enum.bitmask (and compatible enum-like modules) discovered by scanning the loaded module graph. Includes mod-added enum tables. Optional query/include_values/offset/limit; dynamic values may include aliases. Heuristic discovery is bounded and source-reviewed; see nd_get_enum for exact fields.
+Read-only index of enum tables created with enum.sequence/enum.string/enum.bitmask (and compatible enum-like modules) discovered by scanning the loaded module graph. Includes mod-added enum tables. Optional query/include_values/offset/limit; dynamic values may include aliases. Every record includes accepted_names (full name plus unique dotted suffixes usable for nd_get_enum) and preview_values (the first five entries); include_values=true adds the complete values array. Heuristic discovery is bounded and source-reviewed; see nd_get_enum for exact fields.
 
 **Arguments:**
 - `query` (string, optional) — Case-insensitive substring matched against enum name.
@@ -543,7 +543,7 @@ _Annotations: readOnlyHint=true, destructiveHint=false, idempotentHint=true, ope
 
 ### `nd_get_enum` — Read one enum's values and metadata
 
-Read-only details of one enum discovered by nd_list_enums: kind (sequence/string/bitmask), values, key aliases, pretty names and raw data where available. name must exactly match the discovered enum name or be a unique suffix. Includes enum entries registered dynamically by mods.
+Read-only details of one enum discovered by nd_list_enums: kind (sequence/string/bitmask), values, key aliases, pretty names and raw data where available, plus accepted_names (full name and unique suffixes you can pass here). name must exactly match the discovered enum name or be a unique suffix. Includes enum entries registered dynamically by mods.
 
 **Arguments:**
 - `name` (string, required) — Enum name or unique suffix from nd_list_enums.
@@ -637,13 +637,14 @@ _Annotations: readOnlyHint=true, destructiveHint=false, idempotentHint=true, ope
 
 ### `nd_get_event_handlers` — List registered event handlers or one event's handlers
 
-Read-only events registry inspection via Events.getEventTypes/getRegisteredFunctions/getModificationCount. With event returns that event's handlers (name, key, script, mod priority, override count). Without event lists page events with handler counts; query performs a case-insensitive substring match. Limited to 200 items per call; mod and game handlers are included.
+Read-only events registry inspection via Events.getEventTypes/getRegisteredFunctions/getModificationCount. With event returns that event's handlers (name, key, script, mod owner prefix, mod priority, override count) plus handler_count (after filter) and total_handler_count. Without event lists page events with handler counts; query performs a case-insensitive substring match. Optional mod filter (first dotted script prefix) restricts to that owner in both modes. Limited to 200 items per call; mod and game handlers are included by default.
 
 **Arguments:**
 - `event` (string, optional) — Exact event name (omit to list events with counts).
 - `query` (string, optional) — Case-insensitive event-name substring when listing.
 - `offset` (integer, optional) — Zero-based page offset.
 - `limit` (integer, optional) — Page size (1-200).
+- `mod` (string, optional) — Optional owner prefix: only handlers whose script belongs to this mod (first dotted prefix of script name).
 
 _Annotations: readOnlyHint=true, destructiveHint=false, idempotentHint=true, openWorldHint=false._
 
@@ -669,8 +670,80 @@ _Annotations: readOnlyHint=false, destructiveHint=true, idempotentHint=false, op
 
 _Annotations: readOnlyHint=false, destructiveHint=true, idempotentHint=false, openWorldHint=false._
 
+## Scenario, reload and event-trace tools (7)
+
+### `nd_scenario_spawn` — Spawn an entity with the built-in debug command
+
+⚠ State-changing debug helper. Calls the built-in DebugCommands.spawn(entity_type, dx, dy[, attributes]) command: spawn entity_type relative to the local player with integer offsets dx/dy; optional JSON-object attributes are passed through. Requires an active single-player run and an enabled debug console (DebugEval gate); using it disables leaderboard submissions for this session. This is a live scenario/debug command, not a gameplay-safe action. Inspect the result with nd_query_entities or nd_get_view. Prefer typed nd_* tools when they exist.
+
+**Arguments:**
+- `entity_type` (string, required) — Exact entity type name, e.g. from nd_list_entity_types.
+- `dx` (integer, optional) — Offset from the local player in tiles (+x right), default 0.
+- `dy` (integer, optional) — Offset from the local player in tiles (+y down), default 0.
+- `attributes` (object, optional) — Optional attributes object passed through to the debug command.
+
+_Annotations: readOnlyHint=false, destructiveHint=true, idempotentHint=false, openWorldHint=false._
+
+### `nd_scenario_goto_level` — Go to a level number with the built-in debug command
+
+⚠ State-changing debug helper. Calls the built-in DebugCommands.level(level_number), which switches immediately to that level number (same as the debug command). Needs an active single-player run and the DebugEval/debug-console gate; using it disables leaderboard submissions for this session. This is not the normal stairs transition. Confirm the new state with nd_get_state.
+
+**Arguments:**
+- `level_number` (integer, required) — Integer level number to pass to DebugCommands.level.
+
+_Annotations: readOnlyHint=false, destructiveHint=true, idempotentHint=false, openWorldHint=false._
+
+### `nd_scenario_select_character` — Select a character with the built-in debug command
+
+⚠ State-changing debug helper. Calls the built-in DebugCommands.char(character), which changes the lobby's selected character for the NEXT run (via lobby.setSelectedCharacter); it does not morph the character currently active in a run (nd_get_state.entity_name may remain Cadence). Needs an active single-player run and the DebugEval/debug-console gate; using it disables leaderboard submissions for this session. Pass an exact type name such as Cadence; use nd_list_entity_types to inspect names. Read the lobby selection with nd_get_character_select.
+
+**Arguments:**
+- `character` (string, required) — Character entity type name to pass to the built-in char command.
+
+_Annotations: readOnlyHint=false, destructiveHint=true, idempotentHint=false, openWorldHint=false._
+
+### `nd_scenario_set_time_scale` — Set the room time scale with the built-in debug command
+
+⚠ State-changing debug helper. Calls the built-in DebugCommands.timeScale(factor), which sets the current room TEMPO_MULTIPLIER (same as the debug command). 1 is the normal value. Needs the DebugEval/debug-console gate; using it disables leaderboard submissions for this session. Read the current value with nd_get_time_scale.
+
+**Arguments:**
+- `factor` (number, required) — Finite time scale factor from 0.05 to 20 (1 = normal).
+
+_Annotations: readOnlyHint=false, destructiveHint=true, idempotentHint=false, openWorldHint=false._
+
+### `nd_reload_mod` — Reload one unpacked mod without restarting the game
+
+⚠ Calls the same ModLoader.loadMods path the game uses, after marking this unpacked mod reloadPending. Only a currently mounted, non-packaged mod can be reloaded; inside a run the game must be paused (call nd_pause first). Script top-level code re-runs and in-memory mod state resets. This is a developer reload, not transactional: failures are returned in before/after reports and loader_errors, with the game log as the oracle. Stop nd_trace_events first if a trace is active (reload re-registers selectors and clears trace state). Check nd_get_mod_load_report afterwards to confirm that the module is still mounted.
+
+**Arguments:**
+- `name` (string, required) — Exact mounted mod name, e.g. NecroMCP or a test mod namespace.
+
+_Annotations: readOnlyHint=false, destructiveHint=true, idempotentHint=false, openWorldHint=false._
+
+### `nd_get_mod_load_report` — Read one mod's current load report
+
+Read-only report for one mod name: mounted/enabled, version, namespace, priority, package flag, path, how many loaded scripts start with its namespace, ScriptLoader load errors (with total), whether its loaded version matches the target list, pending-change flag and a compact ok verdict. Does not change the mod list.
+
+**Arguments:**
+- `name` (string, required) — Exact mod name to inspect.
+
+_Annotations: readOnlyHint=true, destructiveHint=false, idempotentHint=true, openWorldHint=false._
+
+### `nd_trace_events` — Bounded in-memory event trace (start/read/stop/clear)
+
+Observe synchronous event handlers without screenshots. action=start wraps the selector fire function for the named events (events omitted = all selector-backed event types; pass up to 64 exact names from nd_get_event_handlers/nd_list_all_events) and keeps the newest max_events 1-1000 records (default 200), summarizing each argument table to bounded depth/value clips plus seq and duration_ms. action=read returns retained records (optional since_seq, limit; default 200 newest). action=clear empties the in-memory buffer; action=stop restores all wrapped fire functions. The trace is advisory in-process state: it adds overhead, may drop older entries (dropped counter), never alters event payloads except for its tiny wrapper, and is lost on mod reload/relaunch. Call stop when finished. Start while a trace is active errors already_active.
+
+**Arguments:**
+- `action` (string, required) — Trace operation.
+- `events` (array, optional) — For start: exact selector-backed event type names to wrap. Omit to wrap all event types.
+- `max_events` (integer, optional) — For start: maximum retained records, default 200.
+- `since_seq` (integer, optional) — For read: return records with seq greater than this value.
+- `limit` (integer, optional) — For read: maximum newest records to return, default 200.
+
+_Annotations: readOnlyHint=false, destructiveHint=false, idempotentHint=false, openWorldHint=false._
+
 ## Live-evidence boundary
 
-The original 51-tool surface has the evidence recorded in CHANGELOGS. In the v0.6 pass each of the 21 added tools was called at least once in the local single-player game; read-only queries returned data while paused after the final reload, `nd_menu_action` exercised real menu selection/activation, `nd_set_character_soundtrack` changed Cadence 1→7→1, and `nd_act {action_id:11}` spawned BombLit and consumed the Bomb in the normal beat window. `nd_run_lua` returned typed multi-results, accepted its varargs args, and stopped an infinite loop by instruction budget. Profiler-active, active-replay, malformed platform data and rare branches remain unit/source-reviewed only.
+The earlier 51-tool surface is covered in CHANGELOGS and the skill reference. In the v0.6 pass all 21 added tools were called at least once live; in the v0.7 pass the additions were exercised in a paused local single-player run: enum list/get returned accepted_names and preview_values for `Action.Special` and 18 values; event-handler listing filtered `tick` to the one `NecroMCP_necromcpMailboxPoll` handler (82 total); scenario timeScale 1→2→1, spawn Bat (87→88 entities), goto level 2→1 and select_character Melody all executed (select_character changes the lobby’s next-run selection only, not the active Cadence); `nd_trace_events` start/read/since_seq/limit/clear/stop worked with a 20-record ring (dropped counter increased), restored one wrapper and stopped sequence growth. `nd_reload_mod {name:"NecroMCP"}` successfully unmounted and remounted v0.7.0 via the game’s load path; the reply is followed by a confirming nd_get_mod_load_report. Profiler-active, active-replay, malformed platform data and rare branches remain unit/source-reviewed only.
 
 See [the agent playbook](agent-playbook.md) for the safe operating loop, and [the mailbox protocol](mailbox-protocol.md) for raw method contracts.

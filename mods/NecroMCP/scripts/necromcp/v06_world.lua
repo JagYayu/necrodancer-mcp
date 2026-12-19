@@ -258,9 +258,19 @@ function M.new(ctx, readers)
 		return out
 	end
 
+	local function handlerModName(script)
+		if type(script) ~= "string" then return nil end
+		local dot = script:find(".", 1, true)
+		return dot and script:sub(1, dot - 1) or script
+	end
+
 	local function getEventHandlers(params)
-		if not allowed(params, { event = true, query = true, offset = true, limit = true }) then
-			return nil, "invalid_params", "get_event_handlers accepts only event, query, offset and limit"
+		if not allowed(params, { event = true, query = true, offset = true, limit = true, mod = true }) then
+			return nil, "invalid_params", "get_event_handlers accepts only event, query, offset, limit and mod"
+		end
+		local modFilter = params.mod
+		if modFilter ~= nil and (type(modFilter) ~= "string" or #modFilter < 1 or #modFilter > 200) then
+			return nil, "invalid_params", "mod must be a non-empty mod name string of at most 200 characters"
 		end
 		local events = module("system.events.Events")
 		if events == nil then return nil, "api_unavailable", "Events is not available" end
@@ -277,17 +287,23 @@ function M.new(ctx, readers)
 			if not exists then return nil, "not_found", "unknown event: " .. eventName end
 			local ok, funcs = pcall(events.getRegisteredFunctions, eventName)
 			if not ok or type(funcs) ~= "table" then return nil, "api_unavailable", "Events.getRegisteredFunctions failed" end
-			local handlers = {}
+			local handlers, totalHandlers = {}, 0
 			for name, info in pairs(funcs) do
 				if type(info) == "table" then
-					local overrides = info.overrides
-					handlers[#handlers + 1] = { name = tostring(name), key = jsonSafe(info.key, 2, {}), script = clip(tostring(info.script), 300),
-						mod_priority = isFinite(info.modPriority) and info.modPriority or nil,
-						override_count = type(overrides) == "table" and #overrides or 0 }
+					totalHandlers = totalHandlers + 1
+					local owner = handlerModName(info.script)
+					if modFilter == nil or owner == modFilter then
+						local overrides = info.overrides
+						handlers[#handlers + 1] = { name = tostring(name), key = jsonSafe(info.key, 2, {}), script = clip(tostring(info.script), 300), mod = owner,
+							mod_priority = isFinite(info.modPriority) and info.modPriority or nil,
+							override_count = type(overrides) == "table" and #overrides or 0 }
+					end
 				end
 			end
 			table.sort(handlers, function(a, b) return a.name < b.name end)
-			return { event = eventName, modification_count = events.getModificationCount(eventName), handler_count = #handlers, handlers = handlers }
+			local out = { event = eventName, modification_count = events.getModificationCount(eventName), handler_count = #handlers, total_handler_count = totalHandlers, handlers = handlers }
+			if modFilter ~= nil then out.mod_filter = modFilter end
+			return out
 		end
 		local query = params.query or ""
 		if type(query) ~= "string" or #query > 200 then return nil, "invalid_params", "query must be a string of at most 200 characters" end
@@ -296,19 +312,42 @@ function M.new(ctx, readers)
 		local limit = params.limit or 100
 		if not isInt(limit) or limit < 1 or limit > 200 then return nil, "invalid_params", "limit must be an integer from 1 to 200" end
 		local needle = query:lower()
+		local candidates = {}
+		for _, name in ipairs(all) do if needle == "" or name:lower():find(needle, 1, true) ~= nil then candidates[#candidates + 1] = name end end
 		local matched = {}
-		for _, name in ipairs(all) do if needle == "" or name:lower():find(needle, 1, true) ~= nil then matched[#matched + 1] = name end end
+		if modFilter == nil then
+			matched = candidates
+		else
+			for _, name in ipairs(candidates) do
+				local ok, funcs = pcall(events.getRegisteredFunctions, name)
+				if ok and type(funcs) == "table" then
+					for _, info in pairs(funcs) do
+						if type(info) == "table" and handlerModName(info.script) == modFilter then matched[#matched + 1] = name; break end
+					end
+				end
+			end
+		end
 		local page = {}
 		for i = offset + 1, math.min(#matched, offset + limit) do
 			local name = matched[i]
 			local ok, funcs = pcall(events.getRegisteredFunctions, name)
-			local count = 0
-			if ok and type(funcs) == "table" then for _ in pairs(funcs) do count = count + 1 end end
-			page[#page + 1] = { event = name, handler_count = count, modification_count = events.getModificationCount(name) }
+			local count, totalCount = 0, 0
+			if ok and type(funcs) == "table" then
+				for _, info in pairs(funcs) do
+					if type(info) == "table" then
+						totalCount = totalCount + 1
+						if modFilter == nil or handlerModName(info.script) == modFilter then count = count + 1 end
+					end
+				end
+			end
+			local entry = { event = name, handler_count = count, modification_count = events.getModificationCount(name) }
+			if modFilter ~= nil then entry.total_handler_count = totalCount end
+			page[#page + 1] = entry
 		end
-		return { total = #matched, offset = offset, returned = #page, truncated = offset + #page < #matched, events = page }
+		local out = { total = #matched, offset = offset, returned = #page, truncated = offset + #page < #matched, events = page }
+		if modFilter ~= nil then out.mod_filter = modFilter end
+		return out
 	end
-
 	return { handlers = {
 		query_entities = queryEntities,
 		get_entity = getEntity,

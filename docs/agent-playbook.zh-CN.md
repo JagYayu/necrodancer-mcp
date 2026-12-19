@@ -2,7 +2,7 @@
 
 **简体中文** · [English](agent-playbook.md) · [README](../README.md) · [邮箱协议](mailbox-protocol.zh-CN.md)
 
-这是给使用已交付 README 和协议的 agent 的简短操作清单。先读 [README](../README.zh-CN.md) 了解安装、白名单前提与 72 个工具的参考（13 核心 + 27 个 API 家族工具 + 9 个只读诊断 + 2 个 DebugCommand 工具 + 21 个 schema/世界/菜单/原声带/Lua 工具）。参数细节见 [API 家族工具](tool-reference.zh-CN.md)、[只读诊断](tool-reference.zh-CN.md) 与 [视图、动作及 DebugCommand 参考](tool-reference.zh-CN.md)；下面只是短规则。
+这是给使用已交付 README 和协议的 agent 的简短操作清单。先读 [README](../README.zh-CN.md) 了解安装、白名单前提与 79 个工具的参考（13 核心 + 27 个 API 家族工具 + 9 个只读诊断 + 2 个 DebugCommand 工具 + 21 个 schema/世界/菜单/原声带/Lua 工具 + 7 个场景/重载/事件追踪工具）。参数细节见 [API 家族工具](tool-reference.zh-CN.md)、[只读诊断](tool-reference.zh-CN.md) 与 [视图、动作及 DebugCommand 参考](tool-reference.zh-CN.md)；下面只是短规则。
 
 ## 边界
 

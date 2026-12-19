@@ -35,6 +35,13 @@ addV06(v06schema.handlers)
 addV06(v06world.handlers)
 addV06(v06menu.handlers)
 addV06(v06script.handlers)
+local v07scenario = require("NecroMCP.necromcp.v07_scenario").new(ctx, readers, v05.run)
+local v07reload = require("NecroMCP.necromcp.v07_reload").new(ctx, readers)
+local v07trace = require("NecroMCP.necromcp.v07_trace").new(ctx, readers)
+local v07handlerSets = { v07scenario.handlers, v07reload.handlers, v07trace.handlers }
+for i = 1, #v07handlerSets do
+	for name, handler in pairs(v07handlerSets[i]) do diagnosticHandlers[name] = handler end
+end
 local settings = require("NecroMCP.necromcp.settings").new(ctx, protocol, readers)
 local actions = require("NecroMCP.necromcp.actions").new(ctx, protocol)
 local state = {

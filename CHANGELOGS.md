@@ -2,6 +2,30 @@
 
 All release history lives here. Newest entries first. The root READMEs describe the current surface and deliberately contain no version badge or release pin.
 
+## v0.7.0 — 2026-12-19
+
+### Added
+
+- **Seven scenario, reload and event-trace tools** (79 nd_* total). The four demo scenario helpers call built-in DebugCommands: nd_scenario_spawn, nd_scenario_goto_level, nd_scenario_select_character (lobby next-run selection only) and nd_scenario_set_time_scale. nd_reload_mod reloads one mounted unpacked mod through ModLoader.loadMods; nd_get_mod_load_report reads mount/enabled/version/script-count/load-error state; nd_trace_events start/read/clear/stop wraps selector fire functions and keeps a bounded ring (max_events 1–1000, default 200) with seq/args/duration_ms and dropped counts.
+- Enum records now expose accepted_names and preview_values (first five; full values with include_values=true). Event-handler rows expose mod and nd_get_event_handlers accepts a mod filter.
+- The single tool reference covers all 79 tools, including the new scenario/reload/trace group and live-evidence boundary.
+
+### Live-evidence fixes
+
+- nd_reload_mod first reported "could not locate ModLoader reloadPending table": reloadPending is a file-scope global used through isExactModLoaded, not an upvalue of loadMods. The fixed lookup uses std.getfenv(modLoader.loadMods).reloadPending, then calls ModLoader.loadMods; live self-reload of NecroMCP succeeded and the next report showed mounted 0.7.0 with no load errors.
+- nd_trace_events initially forwarded its action field to the per-action validator. The handler now strips action first. Live: tick trace retained 20 records, dropped increased, read(since_seq)/limit worked, clear reset seq, stop restored one wrapper and seq stopped growing. A bad event name was rejected.
+- nd_scenario_select_character description corrected: DebugCommands.char changes lobby.setSelectedCharacter for the next run, not the active Cadence entity.
+- Live checks also covered accepted_names/preview_values for Action.Special (18 values), event handler mod filter, timeScale 1→2→1, spawn Bat (87→88 entities) and goto level 2→1.
+
+### Changed
+
+- 104 standard-library unit tests; main.lua is 66 lines plus 18 inert modules (19 Lua files), still exactly one event.tick registration.
+- New test contract for the seven v0.7 tools; enums and event-handler filters were added without removing earlier tools.
+
+### Boundary
+
+- Local single-player only. Scenario helpers share the DebugCommand gate and invalidate leaderboards for the session; nd_reload_mod is not transactional and needs a paused pause-safe state inside a run. Omitted-events (all) tracing, active profiler/replay and rare error branches remain source/unit-only.
+
 ## v0.6.0 — 2026-12-19
 
 ### Added
