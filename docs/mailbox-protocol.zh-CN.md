@@ -231,25 +231,25 @@ Lua 使用 `print`，并以前缀 `[NECROMCP]` 记录生命周期事件（启动
 
 ## 第 7 阶段增补 — 引导动作、背包、具名炸弹、已知地图（协议 v1 增量）
 
-**状态：** 已于 2026-12-18 在真实本地单人对局中实现并验证。这仍是协议版本 1。现有方法/结果保持其结构。外部 MCP 服务器现在暴露 14 个工具：necrodancer_get_state、necrodancer_act、necrodancer_pause、necrodancer_resume、necrodancer_step、necrodancer_get_view、necrodancer_run_steps、necrodancer_get_settings、necrodancer_set_setting、necrodancer_plan_path、necrodancer_move_to、necrodancer_get_inventory、necrodancer_use_bomb、necrodancer_get_known_map。证据：research/phase7-guided-actions/evidence.md。7G 可行性：research/phase7-lobby-start-feasibility.md。
+**状态：** 已于 2026-12-18 在真实本地单人对局中实现并验证。这仍是协议版本 1。现有方法/结果保持其结构。外部 MCP 服务器现在暴露 14 个工具：nd_get_state、nd_act、nd_pause、nd_resume、nd_step、nd_get_view、nd_run_steps、nd_get_settings、nd_set_setting、nd_plan_path、nd_move_to、nd_get_inventory、nd_use_bomb、nd_get_known_map。证据：research/phase7-guided-actions/evidence.md。7G 可行性：research/phase7-lobby-start-feasibility.md。
 
-### plan_path（服务器本地；params 恰好为 {x, y}）；MCP 工具 necrodancer_plan_path
+### plan_path（服务器本地；params 恰好为 {x, y}）；MCP 工具 nd_plan_path
 - 处理一份新的 get_view 快照；不使用账本。局外时返回 in_run:false, reachable:false, reason:'not_in_run', path:[], directions:[], steps:0（正常结果，不崩溃）。x/y 必须是 JSON 整数；否则在本地返回 invalid_target。缺失/额外字段为 invalid_arguments；拒绝时不发送输入。
 - 从快照中的玩家出发进行确定性的四邻域 BFS，只穿越 kind 为 'floor' 的格子。wall_or_obstacle、hazard、item、unknown 和 out_of_bounds 从不用于规划；不使用对角线、传送或记忆。被实体占据的 floor 格仍为 floor：实体仅供参考，不是碰撞判定依据。邻居顺序：up,right,down,left。返回 in_run:true, reachable:true, start:{x,y}, target:{x,y}, path:[{x,y,direction}], directions:[token...], steps:<count>, observed_turn_id:<snapshot current_turn_id>。路径是最短的，不包含起点，包含目标。Target == start 时 reachable:true，路径为空且 steps 为 0。视野内的非 floor 目标：reachable:false, reason:'target_not_floor'，另加 target_kind。超出方形半径：reason:'target_outside_view'。observed_turn_id 只是快照的计数器，不是承诺（它是高频全局计数器，不是动作计数）。plan_path 是纯/只读的，从不执行任何操作。
 
-### move_to（服务器本地；params 恰好为 {x, y}）；MCP 工具 necrodancer_move_to
+### move_to（服务器本地；params 恰好为 {x, y}）；MCP 工具 nd_move_to
 - 先取新视野并使用同一规划。若不可达、目标无效或规划步数超过固定上限 8：isError:true，附带结构化规划字段以及 cap:8、reached:false、input_sent:false、reason:<code>、error:{code,message}；不会发出邮箱 run_steps 请求，也不重试/重新规划。零步路径返回 reached:true、run_steps_called:false、results:[]、final_state（不含 view 的快照），不发送输入。
 - 否则，把规划出的方向列表原样转换为恰好一次现有 run_steps 调用。返回规划字段以及 cap:8、run_steps_called:true、requested/attempted/completed/stopped、results、final_state 和 reached。只有当 run_steps 表明 stopped:false、final_state.in_run 为 true 且其 x/y 等于所请求目标时，reached 才为 true。它来自实际事后状态，而不是 Input.add 的接受。如果某一步被拒绝或最终状态不同，则 reached:false，reason 为 step_rejected/step_error/not_in_run/final_position_mismatch 等（或 run_steps_error），results 仍保留。不会自动重新规划、第二次发送或重试。调用方重新读取 state/view。view 是冻结的观测：不保证战斗安全，也不保证世界状态仍然最新。
 - move_to 在这单次调用中继承 run_steps 有界的宿主等待 max(--timeout-ms, 1000 + 1000*len(actions)) ms；其他工具保持既有超时。超时含义不明确：绝不重发/重试 move_to；重新读取状态。零长度路径的 move_to 不发送输入。
 
-### get_inventory（邮箱方法；params 恰好为 {}）；MCP 工具 necrodancer_get_inventory
+### get_inventory（邮箱方法；params 恰好为 {}）；MCP 工具 nd_get_inventory
 - 只读、有界；在大厅中恰好返回 {in_run:false}。局内结果包含 in_run、player_id、entity_id、inventory 记录、equipment 记录、inventory_total、equipment_total、slots（按槽位名称排序）、slot_count、truncated:{inventory,equipment,slots}，以及存在时的可选 gold/diamonds。记录只包含观察到的事实：id、name、可选 quantity、slot、equipped。每个槽位：{slot,count,item_ids}；计数来自权威槽位内容，而不是 UI 美术。限制：64 条 inventory 记录、64 条 equipment 记录、32 个槽位、每个槽位 64 个 id；标志说明列表是否被截断。不编造任何值。
 
-### use_bomb（邮箱方法 'bomb'；params 恰好为 {}）；MCP 工具 necrodancer_use_bomb
+### use_bomb（邮箱方法 'bomb'；params 恰好为 {}）；MCP 工具 nd_use_bomb
 - 唯一具名的非移动普通动作。要求已加载本地单人局且已暂停（相同的结构化 not_in_run / not_local_single_player / not_paused 错误）。仅通过同一暂停安全状态机映射到 Action.Special.BOMB：等待冷却 -> 调用一次 stateControl.unpause(0) -> 以只读方式等待节拍窗口 -> 调用一次 gameInput.add(Action.Special.BOMB, playerID) -> 观察回合 -> stateControl.pause(0)。没有任意动作 id/int；额外字段为 invalid_arguments。
 - 结果：{accepted:true,paused:true} 或 {accepted:false,reason:'input_rejected',paused:true}。accepted 表示 Input.add 已把普通动作排入队列；重新读取 state/view/inventory。源码：Bomb 设置 itemCastOnUse SpellcastBomb；registerBombSpell 在其节拍引信后生成 BombLit。实机观察：inventory 被消耗，效果前存在 hp1 的 BombLit，随后引信结束后 BombLit 消失且周围墙格变为 floor。桥不赋值任何游戏字段。
 
-### get_known_map（服务器本地、只读；params {}）；MCP 工具 necrodancer_get_known_map
+### get_known_map（服务器本地、只读；params {}）；MCP 工具 nd_get_known_map
 - 有界的内存 ExplorationLedger，只由本 MCP 服务器进程中经过验证的 get_view 快照供给。明确不是权威数据（authoritative:false）；从不存储 unknown。在每个坐标合并最新的非 unknown kind（容量 2048）；返回 tiles、tile_count、counts、identity{level_number,floor,zone}、last_observed_turn_id、observations、last_reset_reason、reset_count、truncated、frontier_hints（有界 128、已排序）、frontier_count、frontier_truncated、note。plan_path/move_to 不会使用它，它也不能替代新视野。在首次观测、离开对局、level/floor/zone 身份变化或回合回退时重置；局外的 get_view/get_state 也会清空它。离开后：tile_count 0，last_reset_reason 'not_in_run'，reset_count 1。提示仅为可能的前沿坐标。
 
 ### 扩展后的 set_setting / get_settings 白名单
@@ -262,3 +262,40 @@ Lua 使用 `print`，并以前缀 `[NECROMCP]` 记录生命周期事件（启动
 - 离开后：tile_count 0，observations 0，last_reset_reason not_in_run，reset_count 1。get_state/get_view/get_inventory 返回 {in_run:false}；plan_path 返回 reachable:false，reason 为 not_in_run；move_to/use_bomb/run_steps 返回安全的 not_in_run 工具错误。冒烟客户端预期全部 14 个名称和三个可写设置；300ms 无游戏超时通过。
 - 设置实机测试：初始 music_volume0、sound_volume0.4、framerate_limit120、vsyncfalse。DSH 随后将 sound_volume 从 0.4->0.55->0.4，设置文件第 43 行与 get_settings 一致；设置 music 是第 6 阶段的事。修复后 vsync false->true->false，文件第 134 行与 get_settings 一致。无效名称/类型/范围返回本地错误；get_settings 未变。最终值已恢复；游戏留在大厅；本项目没有编辑原始配置。第一次 vsync 尝试因我们的 false-or-nil 缺陷而以 settings_contract 失败；重新加载后第一次 get_settings 超时，因为 readAllowlistedSettings 被意外移除；两个修复均已测试并重新加载。这些是桥缺陷，不是游戏限制。
 - 最终验证：python -m unittest discover -s tests -> 68 个测试通过（42 基线 + 11 规划 + 15 第 7 阶段服务器）；py_compile OK；通过游戏 lua51.dll 的 Lua 语法 OK；严格预检 errors0 warnings0。最终交付版/实机版 main.lua SHA-256 7DF2C588B6C50A076C23B4BF9DC6594C670994D02CE5CA5DB07F6C2E0FCC70BC（两者相同）；server.py CD70399FC0B0F4978D1D3C097C225CFDFA7A11BD8F5CC86EB854AFA5D9581AED；planning.py 7486CB915CC9FC38ADD823CD557610EF1DAD0081E383360AF02C41E8063F8023。DSH 连接器健康：Host 已注册 14 个工具。游戏留在大厅，NecroMCP 已启用；旧 NecroStorageProbe 已禁用。仅本地单人；不声明多人/回放安全。
+
+## 第 23 阶段增补 — v0.3.0 API 家族接口面（协议 v1 增量）
+
+**状态：** 2026-12-19 完成源码审阅、单元/契约测试，并用合成 Lua fixture 跑过；**本轮没有在真实游戏中实机测试**。线协议仍是版本 1：没有新增文件、请求、传输或信封字段。外部 MCP 服务器现在暴露 41 个工具：第 7 阶段的 14 个，加 27 个新的 API 家族工具。每个工具名现在都以 nd_ 开头（破坏性重命名；旧别名全部移除）。邮箱裸方法名是去掉 nd_ 的 MCP 工具名，例如 nd_get_music → get_music。原有 14 个方法保留旧裸名与形状。
+
+### 新方法（27 个，按家族）
+
+| 家族 | 裸方法名（MCP 名 = nd_ + 方法） |
+|---|---|
+| 音乐 / 节拍 / 时间缩放 | get_music, get_beat, get_time_scale |
+| 自动存档 / 过场 / 角色选择 | get_autosave, get_cutscene, skip_cutscene, get_character_select |
+| 聊天 / 屏蔽名单 | get_chat, get_blocklist |
+| 会话 / 玩家 / 实例 / 本地合作 | get_session, list_players, get_instance, set_local_coop_count |
+| 排行榜 / 统计 / 回放 / 地牢 | get_leaderboard_summary, get_personal_stats, list_replays, list_dungeons, get_win_streak |
+| 本地化 / 菜单 | list_languages, translate, get_menu |
+| Mod / DLC / 关卡 | list_mods, get_mod, get_content_availability, get_level_info, get_level_plan |
+| 对局总结 | get_run_summary |
+
+所有参数的默认值、范围与上限在 necrodancer_mcp/v03_tools.py；带每个工具返回与限制的说明见 docs/v03-tool-families.zh-CN.md。每个新工具都是 additionalProperties:false。错误类型、额外键和越界整数在本地以 invalid_arguments 失败，不发出邮箱请求。成功时仍是同样的 success 信封，result 是 JSON 对象；可选缺失值可省略或为 null。缺少游戏模块报 api_unavailable；摘要/可用性检查无数据时，handler 返回文档写明的 available:false，不编造字段。结果一般不引入上述以外的线级错误码。
+
+### 有护栏控制：skip_cutscene（MCP 工具 nd_skip_cutscene；params {}）
+
+- 仅当 singlePlayer.isActive() 为 true、cutscene 模块报告 isActive() 为 true 且 isFinished() 不为 true、replayPlayer.isActive() 不为 true 时允许。否则返回结构化错误：not_local_single_player（非本地/回放状态）或 no_active_cutscene（没有未结束的活跃过场）。
+- 在 pcall 中以无参形式调用 cutscene.skip()。其底层 PlayerList.setAttribute 即使已发出请求也返回 nil，所以成功返回 {requested:true}，而不是用真假返回值判定。轮询 get_cutscene 验证。没有场景参数、abort 标志或跳转位置。
+
+### 有护栏控制：set_local_coop_count（MCP 工具 nd_set_local_coop_count；params {count:1..4}）
+
+- 仅在本地单人大厅允许：singlePlayer.isActive() true、gameState.isInLobby() true、没有待处理的游戏状态转换、不是重复/在线会话。拒绝：not_local_single_player、not_in_lobby、busy（模块缺失时还有 api_unavailable）。
+- 若 localCoop.getLocalPlayerCount() 已经等于 count：返回 {requested, before, dispatched:false, already_at_count:true}，不调用。否则在受保护调用 localCoop.setPlayerCount(count, nil) 后返回 {requested, before, dispatched:true}。操作是异步的；dispatched 不是 applied 确认。轮询 get_session（本地玩家/合作数量）。局内加人会只增加旁观者，因此不会允许。不要自动重试。
+
+### 只读家族
+
+- 其余 25 个新工具只读家族参考中列出的公开值：音乐状态与上限（layer count ≤32）、节拍快照（仅局内；绝不惰性创建 beatmap）、时间缩放（≤16 region）、自动存档谓词、过场状态、角色选择状态、聊天（limit 1–50，默认 20）、屏蔽名单（1–200，默认 50）、会话/玩家/实例上下文、排行榜上下文与已缓存分数（targets ≤32）、个人统计、回放头（≤50，默认 20）、地牢头（≤50，默认 20）、连胜状态、语言/翻译（keys 1–20，每个 ≤200 字符，text 上限 1000）、安全菜单条目（limit ≤20）、Mod（limit ≤50，query ≤100）、DLC 快照、当前关卡信息与关卡规划（limit ≤20）、对局总结。它们不发送输入、不调用 mutator。读取仍可能返回 available:false、failure 或 truncated:true 的对象。
+
+### 证据边界
+
+- 83 个 Python 标准库测试通过（原 68 个 + v0.3.0 契约/模块测试），全部 10 个 Lua 文件通过 Lua 5.1 语法编译。合成 fixture 触达全部 27 个 handler，并跑过两条护栏路径。本轮没有这 27 个工具的真实游戏、菜单、聊天、网络/平台存档或控制效果观察。请把数据当作源码审阅过的 API 快照，不是实机确认结果。细节见 docs/v03-tool-families.zh-CN.md。

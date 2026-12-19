@@ -226,10 +226,10 @@ class Phase6ServerTests(unittest.TestCase):
 
     def test_new_tools_dispatch_through_tools_call_by_name(self):
         cases = (
-            ("necrodancer_get_view", {}, valid_view()),
-            ("necrodancer_get_settings", {}, valid_settings()),
-            ("necrodancer_run_steps", {"actions": ["wait"]}, full_run_result(["wait"])),
-            ("necrodancer_set_setting", {"name": "music_volume", "value": 0.5},
+            ("nd_get_view", {}, valid_view()),
+            ("nd_get_settings", {}, valid_settings()),
+            ("nd_run_steps", {"actions": ["wait"]}, full_run_result(["wait"])),
+            ("nd_set_setting", {"name": "music_volume", "value": 0.5},
              {"name": "music_volume", "key": "audio.music.volume", "previous": 0.0, "value": 0.5, "saved": True}),
         )
         for index, (name, arguments, outcome) in enumerate(cases):

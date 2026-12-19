@@ -231,25 +231,25 @@ Lua uses `print` with the prefix `[NECROMCP]` for lifecycle events (startup fail
 
 ## Phase 7 addendum — guided actions, inventory, named bomb, known map (protocol v1 additive)
 
-**Status:** implemented and validated in the real local single-player game on 2026-12-18. This is still protocol version 1. Existing methods/results keep their shapes. The external MCP server now exposes 14 tools: necrodancer_get_state, necrodancer_act, necrodancer_pause, necrodancer_resume, necrodancer_step, necrodancer_get_view, necrodancer_run_steps, necrodancer_get_settings, necrodancer_set_setting, necrodancer_plan_path, necrodancer_move_to, necrodancer_get_inventory, necrodancer_use_bomb, necrodancer_get_known_map. Evidence: research/phase7-guided-actions/evidence.md. 7G feasibility: research/phase7-lobby-start-feasibility.md.
+**Status:** implemented and validated in the real local single-player game on 2026-12-18. This is still protocol version 1. Existing methods/results keep their shapes. The external MCP server now exposes 14 tools: nd_get_state, nd_act, nd_pause, nd_resume, nd_step, nd_get_view, nd_run_steps, nd_get_settings, nd_set_setting, nd_plan_path, nd_move_to, nd_get_inventory, nd_use_bomb, nd_get_known_map. Evidence: research/phase7-guided-actions/evidence.md. 7G feasibility: research/phase7-lobby-start-feasibility.md.
 
-### plan_path (server-local; params exactly {x, y}); MCP tool necrodancer_plan_path
+### plan_path (server-local; params exactly {x, y}); MCP tool nd_plan_path
 - Handles a fresh get_view snapshot; does not use the ledger. Outside a run it returns in_run:false, reachable:false, reason:'not_in_run', path:[], directions:[], steps:0 (normal result, no crash). x/y must be JSON integers; invalid_target is returned locally otherwise. Missing/extra fields are invalid_arguments; no input on refusals.
 - Deterministic four-neighbour BFS from the snapshot player, traversing ONLY tile kind 'floor'. wall_or_obstacle, hazard, item, unknown and out_of_bounds are never used for a plan; no diagonal, teleport or memory. A floor tile occupied by an entity stays floor: entities are informational, not a collision oracle. Neighbour order: up,right,down,left. Returns in_run:true, reachable:true, start:{x,y}, target:{x,y}, path:[{x,y,direction}], directions:[token...], steps:<count>, observed_turn_id:<snapshot current_turn_id>. Path is shortest, excludes start, includes target. Target == start is reachable:true with empty path and steps 0. In-view non-floor target: reachable:false, reason:'target_not_floor' plus target_kind. Beyond the square radius: reason:'target_outside_view'. observed_turn_id is only the snapshot's counter, not a promise (it is a high-rate global counter, not an action count). plan_path is pure/read-only and never executes anything.
 
-### move_to (server-local; params exactly {x, y}); MCP tool necrodancer_move_to
+### move_to (server-local; params exactly {x, y}); MCP tool nd_move_to
 - Fresh view + same plan first. If unreachable, invalid target or planned steps exceed the fixed cap of 8: isError:true with structured plan fields plus cap:8, reached:false, input_sent:false, reason:<code>, error:{code,message}; no mailbox run_steps request, no retry/replan. A zero-step path returns reached:true with run_steps_called:false, results:[], final_state (snapshot without view), no input.
 - Otherwise converts EXACTLY the planned direction list into ONE existing run_steps call. Returns plan fields plus cap:8, run_steps_called:true, requested/attempted/completed/stopped, results, final_state and reached. reached is true only if run_steps says stopped:false, final_state.in_run is true and its x/y equal the requested target. It comes from actual post-state, not from Input.add acceptance. If a step is rejected or final state differs, reached:false with reason such as step_rejected/step_error/not_in_run/final_position_mismatch (or run_steps_error) and the results remain. No automatic replan, second send or retry. The caller re-reads state/view. The view is a frozen observation: not a combat-safety or fresh-world guarantee.
 - move_to inherits the bounded run_steps host wait max(--timeout-ms, 1000 + 1000*len(actions)) ms for that one call; other tools keep their existing timeouts. A timeout is ambiguous: never resend/retry move_to; re-read state. A move_to with a zero-length path sends no input.
 
-### get_inventory (mailbox method; params exactly {}); MCP tool necrodancer_get_inventory
+### get_inventory (mailbox method; params exactly {}); MCP tool nd_get_inventory
 - Read-only, bounded; in the lobby it returns exactly {in_run:false}. In-run result includes in_run, player_id, entity_id, inventory records, equipment records, inventory_total, equipment_total, slots (sorted by slot name), slot_count, truncated:{inventory,equipment,slots} and optional gold/diamonds when present. Records only observed facts: id, name, optional quantity, slot, equipped. Each slot: {slot,count,item_ids}; counts come from authoritative slot content, not UI art. Limits: 64 inventory records, 64 equipment records, 32 slots, 64 ids per slot; flags say whether a list was cut. No invented values.
 
-### use_bomb (mailbox method 'bomb'; params exactly {}); MCP tool necrodancer_use_bomb
+### use_bomb (mailbox method 'bomb'; params exactly {}); MCP tool nd_use_bomb
 - The one named non-movement ordinary action. Requires loaded local single-player run and paused (same structured not_in_run / not_local_single_player / not_paused errors). Maps only to Action.Special.BOMB via the same pause-safe machine: wait cooldown -> stateControl.unpause(0) once -> read-only beat window wait -> one gameInput.add(Action.Special.BOMB, playerID) -> observe the turn -> stateControl.pause(0). No arbitrary action id/int; extra fields invalid_arguments.
 - Result: {accepted:true,paused:true} or {accepted:false,reason:'input_rejected',paused:true}. accepted means Input.add queued the ordinary action; re-read state/view/inventory. Source: Bomb sets itemCastOnUse SpellcastBomb; registerBombSpell spawns BombLit after its beat fuse. Observed live: inventory consumption, BombLit hp1 present before the effect, then after the fuse BombLit gone and surrounding wall tiles became floor. The bridge assigns no game field.
 
-### get_known_map (server-local, read-only; params {}); MCP tool necrodancer_get_known_map
+### get_known_map (server-local, read-only; params {}); MCP tool nd_get_known_map
 - Bounded in-memory ExplorationLedger fed only by validated get_view snapshots of this MCP server process. Explicitly not authoritative (authoritative:false); unknown never stored. Merges latest non-unknown kind at each coordinate (capacity 2048); returns tiles, tile_count, counts, identity{level_number,floor,zone}, last_observed_turn_id, observations, last_reset_reason, reset_count, truncated, frontier_hints (bounded 128, sorted), frontier_count, frontier_truncated, note. NOT used by plan_path/move_to and not a substitute for a fresh view. Resets on first observation, out-of-run, level/floor/zone identity change, or turn rewind; get_view/get_state out-of-run also clear it. After leave: tile_count 0, last_reset_reason 'not_in_run', reset_count 1. Hints are only possible frontier coordinates.
 
 ### Expanded set_setting / get_settings allowlist
@@ -262,3 +262,40 @@ Lua uses `print` with the prefix `[NECROMCP]` for lifecycle events (startup fail
 - After leaving: tile_count 0, observations0,last_reset_reason not_in_run,reset_count1. get_state/get_view/get_inventory return {in_run:false}; plan_path reachablefalse reason not_in_run; move_to/use_bomb/run_steps return safe not_in_run tool errors. Smoke client expects all 14 names and three writable settings; 300ms no-game timeout passed.
 - Settings live: initial music_volume0, sound_volume0.4, framerate_limit120, vsyncfalse. DSH then sound_volume 0.4->0.55->0.4 with settings file line43 and get_settings matching; set_setting music was Phase 6. vsync false->true->false after fix, file line134 and get_settings matching. Invalid names/types/ranges returned local errors; get_settings unchanged. Final values restored; game left lobby; no raw config edit by this project. First vsync attempt failed settings_contract because of our false-or-nil bug; first get_settings after reload had timed out because readAllowlistedSettings had been accidentally removed; both fixes tested and reloaded. These were bridge bugs, not game limits.
 - Final verification: python -m unittest discover -s tests -> 68 tests OK (42 baseline + 11 planning + 15 Phase 7 server); py_compile OK; Lua syntax via game lua51.dll OK; strict preflight errors0 warnings0. Final deliverable/live main.lua SHA-256 7DF2C588B6C50A076C23B4BF9DC6594C670994D02CE5CA5DB07F6C2E0FCC70BC (both); server.py CD70399FC0B0F4978D1D3C097C225CFDFA7A11BD8F5CC86EB854AFA5D9581AED; planning.py 7486CB915CC9FC38ADD823CD557610EF1DAD0081E383360AF02C41E8063F8023. DSH connector healthy: Host 已注册 14 个工具. Game left in lobby with NecroMCP enabled; old NecroStorageProbe disabled. Local single-player only; no multiplayer/replay-safety claim.
+
+## Phase 23 addendum — v0.3.0 API-family surface (protocol v1 additive)
+
+**Status:** source-reviewed, unit/contract-tested and exercised with synthetic Lua fixtures on 2026-12-19; **not live game-tested in this round**. The wire protocol is still version 1. No new files, requests, transports or envelope fields were added. The external MCP server now exposes 41 tools: the 14 from Phase 7 and 27 new API-family tools. Every tool name now starts with nd_ (breaking rename; no old aliases remain). The bare mailbox method is the MCP tool name with nd_ removed: for example nd_get_music → get_music. The 14 existing methods keep their old bare names and shapes.
+
+### New methods (27; grouped)
+
+| Family | Bare methods (MCP name = nd_ + method) |
+|---|---|
+| Music / beat / time scale | get_music, get_beat, get_time_scale |
+| Autosave / cutscene / character select | get_autosave, get_cutscene, skip_cutscene, get_character_select |
+| Chat / blocklist | get_chat, get_blocklist |
+| Session / players / instance / co-op | get_session, list_players, get_instance, set_local_coop_count |
+| Leaderboards / stats / replays / dungeons | get_leaderboard_summary, get_personal_stats, list_replays, list_dungeons, get_win_streak |
+| Localization / menu | list_languages, translate, get_menu |
+| Mods / DLC / levels | list_mods, get_mod, get_content_availability, get_level_info, get_level_plan |
+| Run summary | get_run_summary |
+
+All argument defaults, allowed ranges and caps are in necrodancer_mcp/v03_tools.py; the prose reference with per-tool returns and limits is docs/v03-tool-families.md. Every new tool has additionalProperties:false. Invalid types, extra keys and out-of-range integers fail locally with invalid_arguments and no mailbox request. Results are sent as the same success envelope containing a JSON object; optional absent values may be omitted or null. A missing game module is reported as api_unavailable; where a summary/availability check has no data, the handler returns the documented available:false instead of inventing fields. The result generally does not define new wire-level error codes beyond these.
+
+### Guarded control: skip_cutscene (MCP nd_skip_cutscene; params {})
+
+- Allowed only when singlePlayer.isActive() is true, the cutscene module reports isActive() true and isFinished() is not true, and replayPlayer.isActive() is not true. Otherwise returns structured errors: not_local_single_player (non-local/replay state) or no_active_cutscene (nothing unfinished active).
+- Calls cutscene.skip() with no arguments inside pcall. Its underlying PlayerList.setAttribute returns nil even after a request, so success is reported as {requested:true}, not as a truthy return. Poll get_cutscene to verify. No scene argument, abort flag or seek exists.
+
+### Guarded control: set_local_coop_count (MCP nd_set_local_coop_count; params {count:1..4})
+
+- Allowed only in a local single-player lobby: singlePlayer.isActive() true, gameState.isInLobby() true, no pending game-state transition, and not a duplicate/online session. Rejections: not_local_single_player, not_in_lobby, busy (plus api_unavailable when the module is absent).
+- If localCoop.getLocalPlayerCount() equals count: {requested, before, dispatched:false, already_at_count:true} (no call). Otherwise returns {requested, before, dispatched:true} after a protected call to localCoop.setPlayerCount(count, nil). The operation is asynchronous; once dispatched it is not an applied confirmation. Poll get_session (local player/co-op count). A mid-run increase would add only a spectator, so it is not accepted. Do not automatically retry the request.
+
+### Read-only families
+
+- The remaining 25 new tools only read the public values named in the family reference: music state and limits (layer count ≤32), beat snapshot (in-run only; never lazily creates a beatmap), time scale (≤16 regions), autosave predicates, cutscene state, character selection state, chat (limit 1–50, default 20), blocklist (1–200, default 50), session/player/instance context, leaderboard context and cached scores (targets ≤32), personal stats, replay headers (≤50, default 20), dungeon headers (≤50, default 20), win streak state, languages/translation (keys 1–20, each ≤200 chars, text cap 1000), safe menu entries (limit ≤20), mods (limit ≤50, query ≤100), DLC snapshot, current-level info and level plan (limit ≤20), and run summary. They do not send input or call mutators. A read can still return an object with available:false, failure or truncated:true.
+
+### Evidence boundary
+
+- 83 Python standard-library tests pass (68 previous plus v0.3.0 contract/module tests), and Lua 5.1 syntax compile passes for all 10 files. Synthetic fixtures reached all 27 handlers and exercised the two guard paths. No live game, menu, chat, network/platform-save or control-effect observation exists for these 27 tools in this round. Treat their data as source-reviewed API snapshots, not field-confirmed game results. See docs/v03-tool-families.md for details.

@@ -21,16 +21,22 @@ class FakeMailbox:
 
 
 class ServerToolTests(unittest.TestCase):
-    def test_tool_list_has_exactly_the_14_phase7_tools(self):
+    def test_tool_list_has_the_14_core_and_27_v03_tools(self):
+        from necrodancer_mcp.v03_tools import NEW_TOOL_NAMES
         definitions = _tool_definitions()
         names = [d["name"] for d in definitions]
         self.assertEqual(names, [
-            "necrodancer_get_state", "necrodancer_act", "necrodancer_pause",
-            "necrodancer_resume", "necrodancer_step", "necrodancer_get_view",
-            "necrodancer_run_steps", "necrodancer_get_settings", "necrodancer_set_setting",
-            "necrodancer_plan_path", "necrodancer_move_to", "necrodancer_get_inventory",
-            "necrodancer_use_bomb", "necrodancer_get_known_map",
-        ])
+            "nd_get_state", "nd_act", "nd_pause",
+            "nd_resume", "nd_step", "nd_get_view",
+            "nd_run_steps", "nd_get_settings", "nd_set_setting",
+            "nd_plan_path", "nd_move_to", "nd_get_inventory",
+            "nd_use_bomb", "nd_get_known_map",
+        ] + list(NEW_TOOL_NAMES))
+        self.assertEqual(len(definitions), 41)
+        for definition in definitions[14:]:
+            self.assertIs(definition["inputSchema"]["additionalProperties"], False)
+            self.assertEqual(definition["annotations"]["readOnlyHint"], definition["name"] not in {"nd_skip_cutscene", "nd_set_local_coop_count"})
+            self.assertFalse(definition["annotations"]["openWorldHint"])
         act = definitions[1]
         self.assertEqual(act["inputSchema"]["properties"]["direction"]["enum"],
                          ["up", "down", "left", "right"])
@@ -115,7 +121,7 @@ class ServerToolTests(unittest.TestCase):
         box = FakeMailbox({"in_run": False})
         server = McpStdioServer(box)
         message = {"jsonrpc": "2.0", "id": 7, "method": "tools/call",
-                   "params": {"name": "necrodancer_get_state", "arguments": {}}}
+                   "params": {"name": "nd_get_state", "arguments": {}}}
         response = server._handle_request(message, "tools/call")
         self.assertEqual(response["result"]["structuredContent"], {"in_run": False})
         self.assertEqual(box.calls, [("get_state", {})])
@@ -133,8 +139,8 @@ class ServerToolTests(unittest.TestCase):
 
     def test_pause_and_resume_run_one_empty_bridge_request(self):
         for method_name, wire, expected in (
-            ("necrodancer_pause", "pause", {"paused": True}),
-            ("necrodancer_resume", "resume", {"paused": False}),
+            ("nd_pause", "pause", {"paused": True}),
+            ("nd_resume", "resume", {"paused": False}),
         ):
             with self.subTest(tool=method_name):
                 box = FakeMailbox(expected)
@@ -211,9 +217,9 @@ class ServerToolTests(unittest.TestCase):
 
     def test_tools_call_dispatches_all_three_control_tools_by_name(self):
         for name, wire, outcome in (
-            ("necrodancer_pause", "pause", {"paused": True}),
-            ("necrodancer_resume", "resume", {"paused": False}),
-            ("necrodancer_step", "step", {"accepted": True, "paused": True}),
+            ("nd_pause", "pause", {"paused": True}),
+            ("nd_resume", "resume", {"paused": False}),
+            ("nd_step", "step", {"accepted": True, "paused": True}),
         ):
             with self.subTest(tool=name):
                 box = FakeMailbox(outcome)

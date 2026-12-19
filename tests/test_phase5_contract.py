@@ -10,7 +10,12 @@ ROOT = Path(__file__).resolve().parents[1]
 class Phase5StateMachineSourceContract(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.source = (ROOT / 'deliverable' / 'NecroMCP' / 'scripts' / 'main.lua').read_text(encoding='utf-8')
+        # Synchrony autoloads every .lua file under scripts/. Phase 21 split the
+        # bridge into factories, so contract checks must cover all of them.
+        scripts = ROOT / 'deliverable' / 'NecroMCP' / 'scripts'
+        cls.source = '\n'.join(
+            path.read_text(encoding='utf-8') for path in sorted(scripts.rglob('*.lua'))
+        )
 
     def test_only_the_existing_act_and_new_step_call_gameinput_add(self):
         self.assertEqual(self.source.count('pcall(gameInput.add, '), 2)
@@ -84,7 +89,7 @@ class Phase5EvidenceContract(unittest.TestCase):
         self.assertIn('no game response within 300 ms for get_state', timeout['content'][0]['text'])
         list_response = next(m['message']['result'] for m in self.invalid['messages'] if m.get('message', {}).get('id') == 2 and 'result' in m['message'])
         tools = list_response['tools']
-        self.assertEqual([t['name'] for t in tools], ['necrodancer_get_state', 'necrodancer_act', 'necrodancer_pause', 'necrodancer_resume', 'necrodancer_step'])
+        self.assertEqual([t['name'] for t in tools], ['nd_get_state', 'nd_act', 'nd_pause', 'nd_resume', 'nd_step'])
 
 
 if __name__ == '__main__':

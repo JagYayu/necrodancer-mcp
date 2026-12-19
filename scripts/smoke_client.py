@@ -142,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--act-direction", default=None,
-        help="after get_state succeeds, call necrodancer_act with this direction (including invalid test values)",
+        help="after get_state succeeds, call nd_act with this direction (including invalid test values)",
     )
     parser.add_argument(
         "--expect-act",
@@ -153,15 +153,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--pause", action="store_true",
-        help="after get_state succeeds, call necrodancer_pause and check its paused result",
+        help="after get_state succeeds, call nd_pause and check its paused result",
     )
     parser.add_argument(
         "--resume", action="store_true",
-        help="after get_state succeeds, call necrodancer_resume and check its unpaused result",
+        help="after get_state succeeds, call nd_resume and check its unpaused result",
     )
     parser.add_argument(
         "--step-direction", default=None,
-        help="after get_state succeeds, call necrodancer_step with this direction (including invalid values)",
+        help="after get_state succeeds, call nd_step with this direction (including invalid values)",
     )
     parser.add_argument(
         "--expect-control",
@@ -171,14 +171,14 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="assert the selected control tool result; errors require isError=true",
     )
-    parser.add_argument("--get-view", action="store_true", help="after get_state, call necrodancer_get_view")
+    parser.add_argument("--get-view", action="store_true", help="after get_state, call nd_get_view")
     parser.add_argument("--expect-view", choices=("any", "in-run", "not-in-run"), default="any")
-    parser.add_argument("--get-inventory", action="store_true", help="after get_state, call necrodancer_get_inventory")
-    parser.add_argument("--get-known-map", action="store_true", help="after get_state, call necrodancer_get_known_map")
-    parser.add_argument("--plan-path", default=None, metavar="X,Y", help="after get_state, call necrodancer_plan_path")
-    parser.add_argument("--get-settings", action="store_true", help="after get_state, call necrodancer_get_settings")
-    parser.add_argument("--set-setting", default=None, metavar="NAME=JSON_VALUE", help="after get_state, call necrodancer_set_setting")
-    parser.add_argument("--run-steps", default=None, metavar="TOKENS", help="after get_state, call necrodancer_run_steps with comma-separated tokens")
+    parser.add_argument("--get-inventory", action="store_true", help="after get_state, call nd_get_inventory")
+    parser.add_argument("--get-known-map", action="store_true", help="after get_state, call nd_get_known_map")
+    parser.add_argument("--plan-path", default=None, metavar="X,Y", help="after get_state, call nd_plan_path")
+    parser.add_argument("--get-settings", action="store_true", help="after get_state, call nd_get_settings")
+    parser.add_argument("--set-setting", default=None, metavar="NAME=JSON_VALUE", help="after get_state, call nd_set_setting")
+    parser.add_argument("--run-steps", default=None, metavar="TOKENS", help="after get_state, call nd_run_steps with comma-separated tokens")
     parser.add_argument("--expect-run-steps", choices=("any", "full", "stopped", "error"), default="any")
     parser.add_argument("--transcript", type=Path, default=None)
     parser.add_argument("--wait-s", type=float, default=None, help="outer wait per MCP request")
@@ -212,7 +212,7 @@ def main(argv: list[str] | None = None) -> int:
             {
                 "protocolVersion": "2025-06-18",
                 "capabilities": {},
-                "clientInfo": {"name": "necrodancer-mcp-smoke", "version": "0.2.0"},
+                "clientInfo": {"name": "necrodancer-mcp-smoke", "version": "0.3.0"},
             },
             wait_s=wait_s,
         )
@@ -230,18 +230,18 @@ def main(argv: list[str] | None = None) -> int:
             raise SmokeFailure(f"tools/list has no tools array: {listed!r}")
         tool_names = [tool.get("name") for tool in tools if isinstance(tool, dict)]
         expected_tools = {
-            "necrodancer_get_state", "necrodancer_act", "necrodancer_pause",
-            "necrodancer_resume", "necrodancer_step", "necrodancer_get_view",
-            "necrodancer_run_steps", "necrodancer_get_settings", "necrodancer_set_setting",
-            "necrodancer_plan_path", "necrodancer_move_to", "necrodancer_get_inventory",
-            "necrodancer_use_bomb", "necrodancer_get_known_map",
+            "nd_get_state", "nd_act", "nd_pause",
+            "nd_resume", "nd_step", "nd_get_view",
+            "nd_run_steps", "nd_get_settings", "nd_set_setting",
+            "nd_plan_path", "nd_move_to", "nd_get_inventory",
+            "nd_use_bomb", "nd_get_known_map",
         }
         if set(tool_names) != expected_tools:
             raise SmokeFailure(f"tools/list must expose exactly {sorted(expected_tools)}: {tool_names}")
 
         called = child.request(
             "tools/call",
-            {"name": "necrodancer_get_state", "arguments": {}},
+            {"name": "nd_get_state", "arguments": {}},
             wait_s=wait_s,
         )
         if "__rpc_error__" in called:
@@ -251,7 +251,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if called.get("isError"):
             if args.expect != "timeout":
-                raise SmokeFailure(f"necrodancer_get_state returned a tool error: {text}")
+                raise SmokeFailure(f"nd_get_state returned a tool error: {text}")
             if not text.startswith("no game response within"):
                 raise SmokeFailure(f"timeout error text has unexpected prefix: {text!r}")
             summary["expectation"] = "timeout"
@@ -271,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.act_direction is not None:
                 act_called = child.request(
                     "tools/call",
-                    {"name": "necrodancer_act", "arguments": {"direction": args.act_direction}},
+                    {"name": "nd_act", "arguments": {"direction": args.act_direction}},
                     wait_s=wait_s,
                 )
                 if "__rpc_error__" in act_called:
@@ -320,11 +320,11 @@ def main(argv: list[str] | None = None) -> int:
             control_kind = "step"
         if control_kind is not None:
             if control_kind == "pause":
-                tool_name, tool_arguments, default_expect = "necrodancer_pause", {}, "paused"
+                tool_name, tool_arguments, default_expect = "nd_pause", {}, "paused"
             elif control_kind == "resume":
-                tool_name, tool_arguments, default_expect = "necrodancer_resume", {}, "resumed"
+                tool_name, tool_arguments, default_expect = "nd_resume", {}, "resumed"
             else:
-                tool_name = "necrodancer_step"
+                tool_name = "nd_step"
                 tool_arguments = {"direction": args.step_direction}
                 default_expect = "any"
             control_called = child.request(
@@ -380,15 +380,15 @@ def main(argv: list[str] | None = None) -> int:
         if (args.get_view or args.get_settings or args.set_setting is not None or args.run_steps is not None
                 or args.get_inventory or args.get_known_map or args.plan_path is not None):
             if called.get("isError"):
-                raise SmokeFailure("follow-up operation requested but necrodancer_get_state returned an error")
+                raise SmokeFailure("follow-up operation requested but nd_get_state returned an error")
 
         if args.get_view:
-            view_called = child.request("tools/call", {"name": "necrodancer_get_view", "arguments": {}}, wait_s=wait_s)
+            view_called = child.request("tools/call", {"name": "nd_get_view", "arguments": {}}, wait_s=wait_s)
             if "__rpc_error__" in view_called:
                 raise SmokeFailure(f"get_view tools/call failed at JSON-RPC level: {view_called['__rpc_error__']}")
             view_text = _result_text(view_called)
             if view_called.get("isError"):
-                raise SmokeFailure(f"necrodancer_get_view returned a tool error: {view_text}")
+                raise SmokeFailure(f"nd_get_view returned a tool error: {view_text}")
             view_payload = json.loads(view_text)
             if args.expect_view == "in-run":
                 if view_payload.get("in_run") is not True or set(view_payload) != GET_STATE_FIELDS | {"view"}:
@@ -400,24 +400,24 @@ def main(argv: list[str] | None = None) -> int:
                                    "expectation": args.expect_view}
 
         if args.get_inventory:
-            inventory_called = child.request("tools/call", {"name": "necrodancer_get_inventory", "arguments": {}}, wait_s=wait_s)
+            inventory_called = child.request("tools/call", {"name": "nd_get_inventory", "arguments": {}}, wait_s=wait_s)
             if "__rpc_error__" in inventory_called:
                 raise SmokeFailure(f"get_inventory tools/call failed at JSON-RPC level: {inventory_called['__rpc_error__']}")
             inventory_text = _result_text(inventory_called)
             if inventory_called.get("isError"):
-                raise SmokeFailure(f"necrodancer_get_inventory returned a tool error: {inventory_text}")
+                raise SmokeFailure(f"nd_get_inventory returned a tool error: {inventory_text}")
             inventory_payload = json.loads(inventory_text)
             if inventory_payload.get("in_run") is True and not isinstance(inventory_payload.get("slots"), list):
                 raise SmokeFailure("get_inventory in-run result has no slots list")
             summary["get_inventory"] = {"isError": False, "text": inventory_text, "result": inventory_payload}
 
         if args.get_known_map:
-            known_called = child.request("tools/call", {"name": "necrodancer_get_known_map", "arguments": {}}, wait_s=wait_s)
+            known_called = child.request("tools/call", {"name": "nd_get_known_map", "arguments": {}}, wait_s=wait_s)
             if "__rpc_error__" in known_called:
                 raise SmokeFailure(f"get_known_map tools/call failed at JSON-RPC level: {known_called['__rpc_error__']}")
             known_text = _result_text(known_called)
             if known_called.get("isError"):
-                raise SmokeFailure(f"necrodancer_get_known_map returned a tool error: {known_text}")
+                raise SmokeFailure(f"nd_get_known_map returned a tool error: {known_text}")
             known_payload = json.loads(known_text)
             if known_payload.get("authoritative") is not False:
                 raise SmokeFailure("get_known_map must be marked non-authoritative")
@@ -429,24 +429,24 @@ def main(argv: list[str] | None = None) -> int:
                 plan_arguments = {"x": int(x_text.strip()), "y": int(y_text.strip())}
             except ValueError as exc:
                 raise SmokeFailure(f"--plan-path must be X,Y integers: {exc}")
-            plan_called = child.request("tools/call", {"name": "necrodancer_plan_path", "arguments": plan_arguments}, wait_s=wait_s)
+            plan_called = child.request("tools/call", {"name": "nd_plan_path", "arguments": plan_arguments}, wait_s=wait_s)
             if "__rpc_error__" in plan_called:
                 raise SmokeFailure(f"plan_path tools/call failed at JSON-RPC level: {plan_called['__rpc_error__']}")
             plan_text = _result_text(plan_called)
             if plan_called.get("isError"):
-                raise SmokeFailure(f"necrodancer_plan_path returned a tool error: {plan_text}")
+                raise SmokeFailure(f"nd_plan_path returned a tool error: {plan_text}")
             plan_payload = json.loads(plan_text)
             if not isinstance(plan_payload, dict) or "reachable" not in plan_payload:
                 raise SmokeFailure("get_plan_path response has no reachable field")
             summary["plan_path"] = {"arguments": plan_arguments, "isError": False, "text": plan_text, "result": plan_payload}
 
         if args.get_settings:
-            settings_called = child.request("tools/call", {"name": "necrodancer_get_settings", "arguments": {}}, wait_s=wait_s)
+            settings_called = child.request("tools/call", {"name": "nd_get_settings", "arguments": {}}, wait_s=wait_s)
             if "__rpc_error__" in settings_called:
                 raise SmokeFailure(f"get_settings tools/call failed at JSON-RPC level: {settings_called['__rpc_error__']}")
             settings_text = _result_text(settings_called)
             if settings_called.get("isError"):
-                raise SmokeFailure(f"necrodancer_get_settings returned a tool error: {settings_text}")
+                raise SmokeFailure(f"nd_get_settings returned a tool error: {settings_text}")
             settings_payload = json.loads(settings_text)
             if settings_payload.get("writable") != ["music_volume", "sound_volume", "vsync"] or len(settings_payload.get("settings", [])) != 4:
                 raise SmokeFailure("get_settings returned an unexpected allowlist shape")
@@ -461,7 +461,7 @@ def main(argv: list[str] | None = None) -> int:
             except json.JSONDecodeError as exc:
                 raise SmokeFailure(f"--set-setting value is not JSON: {exc}")
             setting_arguments = {"name": setting_name, "value": setting_value}
-            setting_called = child.request("tools/call", {"name": "necrodancer_set_setting", "arguments": setting_arguments}, wait_s=wait_s)
+            setting_called = child.request("tools/call", {"name": "nd_set_setting", "arguments": setting_arguments}, wait_s=wait_s)
             if "__rpc_error__" in setting_called:
                 raise SmokeFailure(f"set_setting tools/call failed at JSON-RPC level: {setting_called['__rpc_error__']}")
             setting_text = _result_text(setting_called)
@@ -473,7 +473,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.run_steps is not None:
             actions = [part.strip() for part in args.run_steps.split(",")]
             steps_wait_s = max(wait_s, 5 + args.timeout_ms / 1000.0 + len(actions))
-            steps_called = child.request("tools/call", {"name": "necrodancer_run_steps", "arguments": {"actions": actions}}, wait_s=steps_wait_s)
+            steps_called = child.request("tools/call", {"name": "nd_run_steps", "arguments": {"actions": actions}}, wait_s=steps_wait_s)
             if "__rpc_error__" in steps_called:
                 raise SmokeFailure(f"run_steps tools/call failed at JSON-RPC level: {steps_called['__rpc_error__']}")
             steps_text = _result_text(steps_called)

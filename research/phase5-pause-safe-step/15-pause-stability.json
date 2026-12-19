@@ -31,5 +31,5 @@
     "entity_name": "Cadence"
   },
   "identical_all_fields_including_current_turn_id": true,
-  "note": "Both reads are DSH-hosted necrodancer_get_state results; game screenshot at 05-paused-before.png is the normal pause menu."
+  "note": "Both reads are DSH-hosted nd_get_state results; game screenshot at 05-paused-before.png is the normal pause menu."
 }

@@ -1,6 +1,6 @@
 """Minimal stdio MCP server for the NecroDancer local single-player bridge.
 
-It exposes necrodancer_get_state (read-only) and necrodancer_act (one fixed
+It exposes nd_get_state (read-only) and nd_act (one fixed
 direction through the normal input API). It speaks newline-delimited JSON-RPC
 2.0 (MCP stdio transport) and never writes to stdout except protocol messages.
 """
@@ -33,6 +33,7 @@ RUN_STEPS_MAX = 16
 VIEW_RADIUS = 4
 VIEW_TILE_KINDS = {"floor", "wall_or_obstacle", "hazard", "item", "unknown", "out_of_bounds"}
 from .planning import ExplorationLedger, plan_path
+from .v03_tools import TOOL_DEFINITIONS as V03_TOOL_DEFINITIONS, call_v03_tool, is_v03_tool
 
 SETTINGS_ALLOWLIST = ("music_volume", "sound_volume", "framerate_limit", "vsync")
 SETTINGS_WRITABLE = ("music_volume", "sound_volume", "vsync")
@@ -333,7 +334,7 @@ def _run_steps_problem(result: Any, actions: list[str]) -> str | None:
 
 def _get_state_tool_definition() -> dict[str, Any]:
     return {
-        "name": "necrodancer_get_state",
+        "name": "nd_get_state",
         "title": "Get NecroDancer state",
         "description": (
             "Read a snapshot of the active local NecroDancer run: player/entity "
@@ -370,19 +371,20 @@ def _tool_definitions() -> list[dict[str, Any]]:
         _get_inventory_tool_definition(),
         _use_bomb_tool_definition(),
         _get_known_map_tool_definition(),
+        *V03_TOOL_DEFINITIONS,
     ]
 
 
 def _act_tool_definition() -> dict[str, Any]:
     return {
-        "name": "necrodancer_act",
+        "name": "nd_act",
         "title": "Submit one NecroDancer direction",
         "description": (
             "Submit exactly one direction for the current local single-player run "
             "through NecroDancer's normal player Input.add path. The only allowed "
             "directions are up, down, left and right. The result is accepted:true, "
             "or accepted:false with reason input_blocked or input_rejected; it does "
-            "not guarantee movement. Call necrodancer_get_state afterward. This never "
+            "not guarantee movement. Call nd_get_state afterward. This never "
             "writes position, health, enemies, or turn state directly."
         ),
         "inputSchema": {
@@ -408,13 +410,13 @@ def _act_tool_definition() -> dict[str, Any]:
 
 def _pause_tool_definition() -> dict[str, Any]:
     return {
-        "name": "necrodancer_pause",
+        "name": "nd_pause",
         "title": "Pause NecroDancer",
         "description": (
             "Pause the current local single-player run through NecroDancer's normal "
             "state-control path. Returns {paused:true}; an already paused game is a "
             "no-op success. No position or other game data is written. Use "
-            "necrodancer_get_state or necrodancer_step afterward."
+            "nd_get_state or nd_step afterward."
         ),
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
         "annotations": {
@@ -428,7 +430,7 @@ def _pause_tool_definition() -> dict[str, Any]:
 
 def _resume_tool_definition() -> dict[str, Any]:
     return {
-        "name": "necrodancer_resume",
+        "name": "nd_resume",
         "title": "Resume NecroDancer",
         "description": (
             "Resume a paused local single-player run through NecroDancer's normal "
@@ -447,14 +449,14 @@ def _resume_tool_definition() -> dict[str, Any]:
 
 def _step_tool_definition() -> dict[str, Any]:
     return {
-        "name": "necrodancer_step",
+        "name": "nd_step",
         "title": "Take one pause-safe NecroDancer step",
         "description": (
             "Requires an already paused local single-player run. Unpause via normal "
             "state control, submit exactly one direction through Input.add, wait for "
             "the normal turn to process, and re-pause before returning. Success is "
             "{accepted:true,paused:true}; a rejected input returns accepted:false, "
-            "reason input_rejected, paused:true. Call necrodancer_get_state "
+            "reason input_rejected, paused:true. Call nd_get_state "
             "afterward. Never writes position, health, enemies, or turn state."
         ),
         "inputSchema": {
@@ -480,7 +482,7 @@ def _step_tool_definition() -> dict[str, Any]:
 
 def _get_view_tool_definition() -> dict[str, Any]:
     return {
-        "name": "necrodancer_get_view",
+        "name": "nd_get_view",
         "title": "Read the local NecroDancer view",
         "description": (
             "Read-only, local single-player view for inspection. Outside a run it "
@@ -503,11 +505,11 @@ def _get_view_tool_definition() -> dict[str, Any]:
 
 def _run_steps_tool_definition() -> dict[str, Any]:
     return {
-        "name": "necrodancer_run_steps",
+        "name": "nd_run_steps",
         "title": "Run a short pause-safe NecroDancer step sequence",
         "description": (
             "Requires a paused local single-player run. Runs 1-16 token sequence "
-            "steps from the same pause-safe state machine as necrodancer_step: "
+            "steps from the same pause-safe state machine as nd_step: "
             "up, down, left, right or wait. It submits at most one normal Input.add "
             "per token, stops at the first rejection/error, does not retry, and "
             "leaves the game paused with a fresh final_state. Returns requested, "
@@ -540,7 +542,7 @@ def _run_steps_tool_definition() -> dict[str, Any]:
 
 def _get_settings_tool_definition() -> dict[str, Any]:
     return {
-        "name": "necrodancer_get_settings",
+        "name": "nd_get_settings",
         "title": "Read allowlisted NecroDancer settings",
         "description": (
             "Read-only. Works in lobby or run. Returns the fixed writable list "
@@ -560,7 +562,7 @@ def _get_settings_tool_definition() -> dict[str, Any]:
 
 def _set_setting_tool_definition() -> dict[str, Any]:
     return {
-        "name": "necrodancer_set_setting",
+        "name": "nd_set_setting",
         "title": "Set one allowlisted NecroDancer setting",
         "description": (
             "Set one of the explicit allowlisted user settings using the game's "
@@ -597,7 +599,7 @@ def _set_setting_tool_definition() -> dict[str, Any]:
 
 def _plan_path_tool_definition() -> dict[str, Any]:
     return {
-        "name": "necrodancer_plan_path",
+        "name": "nd_plan_path",
         "title": "Plan a floor-only NecroDancer path",
         "description": (
             "Read-only. Fetch a fresh get_view and compute a shortest orthogonal BFS "
@@ -624,12 +626,12 @@ def _plan_path_tool_definition() -> dict[str, Any]:
 
 def _move_to_tool_definition() -> dict[str, Any]:
     return {
-        "name": "necrodancer_move_to",
+        "name": "nd_move_to",
         "title": "Move to one visible floor tile safely",
         "description": (
             "For a paused local single-player run: fetch fresh get_view, plan a "
             f"shortest floor-only path to (x,y), require length <= {MOVE_TO_MAX_STEPS}, then submit "
-            "EXACTLY that direction list once through necrodancer_run_steps (same "
+            "EXACTLY that direction list once through nd_run_steps (same "
             "pause-safe state machine). Returns the plan, per-step results, final_state, "
             "and reached computed from the actual post-call state. Stops with "
             "reached:false if any step rejects/errors or the final coordinate differs. "
@@ -653,7 +655,7 @@ def _move_to_tool_definition() -> dict[str, Any]:
 
 def _get_inventory_tool_definition() -> dict[str, Any]:
     return {
-        "name": "necrodancer_get_inventory",
+        "name": "nd_get_inventory",
         "title": "Read NecroDancer inventory and equipment details",
         "description": (
             "Read-only. Outside a run returns {in_run:false}. Inside a run returns "
@@ -671,12 +673,12 @@ def _get_inventory_tool_definition() -> dict[str, Any]:
 
 def _use_bomb_tool_definition() -> dict[str, Any]:
     return {
-        "name": "necrodancer_use_bomb",
+        "name": "nd_use_bomb",
         "title": "Submit one normal NecroDancer bomb action",
         "description": (
             "Requires a paused local single-player run. Uses the same pause-safe "
             "unpause, valid beat window, single normal Input.add, observe, repause "
-            "state machine as necrodancer_step, but with the one named non-movement "
+            "state machine as nd_step, but with the one named non-movement "
             "action Action.Special.BOMB. No arbitrary action id or numeric action "
             "argument is accepted. Returns accepted:true,paused:true or "
             "accepted:false,reason:input_rejected,paused:true; acceptance alone does "
@@ -689,7 +691,7 @@ def _use_bomb_tool_definition() -> dict[str, Any]:
 
 def _get_known_map_tool_definition() -> dict[str, Any]:
     return {
-        "name": "necrodancer_get_known_map",
+        "name": "nd_get_known_map",
         "title": "Read the process-local get_view observation cache",
         "description": (
             "Read-only server-local memory, no mailbox call. Returns tiles and counts "
@@ -781,7 +783,7 @@ class McpStdioServer:
                     "capabilities": {"tools": {"listChanged": False}},
                     "serverInfo": {"name": "necrodancer-mcp", "version": __version__},
                     "instructions": (
-                        "NecroDancer local single-player bridge. Call necrodancer_get_state "
+                        "NecroDancer local single-player bridge. Call nd_get_state "
                         "to read the game; a tool result with isError=true is a failure."
                     ),
                 },
@@ -802,34 +804,36 @@ class McpStdioServer:
                 arguments = {}
             if not isinstance(arguments, dict):
                 return self._error_response(request_id, -32602, "Invalid params: arguments must be an object")
-            if name == "necrodancer_get_state":
+            if name == "nd_get_state":
                 return self._success_response(request_id, self._call_get_state(arguments))
-            if name == "necrodancer_act":
+            if name == "nd_act":
                 return self._success_response(request_id, self._call_act(arguments))
-            if name == "necrodancer_pause":
+            if name == "nd_pause":
                 return self._success_response(request_id, self._call_pause(arguments))
-            if name == "necrodancer_resume":
+            if name == "nd_resume":
                 return self._success_response(request_id, self._call_resume(arguments))
-            if name == "necrodancer_step":
+            if name == "nd_step":
                 return self._success_response(request_id, self._call_step(arguments))
-            if name == "necrodancer_get_view":
+            if name == "nd_get_view":
                 return self._success_response(request_id, self._call_get_view(arguments))
-            if name == "necrodancer_run_steps":
+            if name == "nd_run_steps":
                 return self._success_response(request_id, self._call_run_steps(arguments))
-            if name == "necrodancer_get_settings":
+            if name == "nd_get_settings":
                 return self._success_response(request_id, self._call_get_settings(arguments))
-            if name == "necrodancer_set_setting":
+            if name == "nd_set_setting":
                 return self._success_response(request_id, self._call_set_setting(arguments))
-            if name == "necrodancer_plan_path":
+            if name == "nd_plan_path":
                 return self._success_response(request_id, self._call_plan_path(arguments))
-            if name == "necrodancer_move_to":
+            if name == "nd_move_to":
                 return self._success_response(request_id, self._call_move_to(arguments))
-            if name == "necrodancer_get_inventory":
+            if name == "nd_get_inventory":
                 return self._success_response(request_id, self._call_get_inventory(arguments))
-            if name == "necrodancer_use_bomb":
+            if name == "nd_use_bomb":
                 return self._success_response(request_id, self._call_use_bomb(arguments))
-            if name == "necrodancer_get_known_map":
+            if name == "nd_get_known_map":
                 return self._success_response(request_id, self._call_get_known_map(arguments))
+            if is_v03_tool(name):
+                return self._success_response(request_id, call_v03_tool(self, name, arguments))
             return self._error_response(request_id, -32602, f"Unknown tool: {name}")
 
         return self._error_response(request_id, -32601, f"Method not found: {method}")
@@ -849,7 +853,7 @@ class McpStdioServer:
     def _call_pause(self, arguments: dict[str, Any]) -> dict[str, Any]:
         if arguments:
             return _tool_content(
-                "invalid_arguments: necrodancer_pause takes no arguments",
+                "invalid_arguments: nd_pause takes no arguments",
                 is_error=True,
             )
         result, error = self._bridge_call("pause", {})
@@ -865,7 +869,7 @@ class McpStdioServer:
     def _call_resume(self, arguments: dict[str, Any]) -> dict[str, Any]:
         if arguments:
             return _tool_content(
-                "invalid_arguments: necrodancer_resume takes no arguments",
+                "invalid_arguments: nd_resume takes no arguments",
                 is_error=True,
             )
         result, error = self._bridge_call("resume", {})
@@ -881,7 +885,7 @@ class McpStdioServer:
     def _call_step(self, arguments: dict[str, Any]) -> dict[str, Any]:
         if set(arguments) != {"direction"}:
             return _tool_content(
-                "invalid_arguments: necrodancer_step requires exactly one field, direction (up, down, left, right, or wait)",
+                "invalid_arguments: nd_step requires exactly one field, direction (up, down, left, right, or wait)",
                 is_error=True,
             )
         direction = arguments["direction"]
@@ -923,7 +927,7 @@ class McpStdioServer:
 
     def _call_get_view(self, arguments: dict[str, Any]) -> dict[str, Any]:
         if arguments:
-            return _tool_content("invalid_arguments: necrodancer_get_view takes no arguments", is_error=True)
+            return _tool_content("invalid_arguments: nd_get_view takes no arguments", is_error=True)
         snapshot, error = self._read_view_snapshot()
         if error is not None:
             return error
@@ -933,7 +937,7 @@ class McpStdioServer:
     def _call_run_steps(self, arguments: dict[str, Any]) -> dict[str, Any]:
         if set(arguments) != {"actions"}:
             return _tool_content(
-                "invalid_arguments: necrodancer_run_steps requires exactly one field, actions",
+                "invalid_arguments: nd_run_steps requires exactly one field, actions",
                 is_error=True,
             )
         actions = arguments["actions"]
@@ -964,7 +968,7 @@ class McpStdioServer:
 
     def _call_get_settings(self, arguments: dict[str, Any]) -> dict[str, Any]:
         if arguments:
-            return _tool_content("invalid_arguments: necrodancer_get_settings takes no arguments", is_error=True)
+            return _tool_content("invalid_arguments: nd_get_settings takes no arguments", is_error=True)
         result, error = self._bridge_call("get_settings", {})
         if error is not None:
             return error
@@ -976,7 +980,7 @@ class McpStdioServer:
 
     def _call_set_setting(self, arguments: dict[str, Any]) -> dict[str, Any]:
         if set(arguments) != {"name", "value"}:
-            return _tool_content("invalid_arguments: necrodancer_set_setting requires exactly name and value", is_error=True)
+            return _tool_content("invalid_arguments: nd_set_setting requires exactly name and value", is_error=True)
         name = arguments.get("name")
         if not isinstance(name, str) or name not in SETTINGS_WRITABLE:
             return _tool_content("invalid_params: name must be exactly: " + ", ".join(SETTINGS_WRITABLE), is_error=True)
@@ -1004,7 +1008,7 @@ class McpStdioServer:
 
     def _call_plan_path(self, arguments: dict[str, Any]) -> dict[str, Any]:
         if set(arguments) != {"x", "y"}:
-            return _tool_content("invalid_arguments: necrodancer_plan_path requires exactly x and y integer fields", is_error=True)
+            return _tool_content("invalid_arguments: nd_plan_path requires exactly x and y integer fields", is_error=True)
         x, y = arguments.get("x"), arguments.get("y")
         if not _is_int(x) or not _is_int(y):
             return _tool_content("invalid_target: x and y must be JSON integers", is_error=True)
@@ -1020,7 +1024,7 @@ class McpStdioServer:
 
     def _call_move_to(self, arguments: dict[str, Any]) -> dict[str, Any]:
         if set(arguments) != {"x", "y"}:
-            return _tool_content("invalid_arguments: necrodancer_move_to requires exactly x and y integer fields", is_error=True)
+            return _tool_content("invalid_arguments: nd_move_to requires exactly x and y integer fields", is_error=True)
         x, y = arguments.get("x"), arguments.get("y")
         if not _is_int(x) or not _is_int(y):
             return _tool_content("invalid_target: x and y must be JSON integers", is_error=True)
@@ -1106,7 +1110,7 @@ class McpStdioServer:
 
     def _call_get_inventory(self, arguments: dict[str, Any]) -> dict[str, Any]:
         if arguments:
-            return _tool_content("invalid_arguments: necrodancer_get_inventory takes no arguments", is_error=True)
+            return _tool_content("invalid_arguments: nd_get_inventory takes no arguments", is_error=True)
         result, error = self._bridge_call("get_inventory", {})
         if error is not None:
             return error
@@ -1118,7 +1122,7 @@ class McpStdioServer:
 
     def _call_use_bomb(self, arguments: dict[str, Any]) -> dict[str, Any]:
         if arguments:
-            return _tool_content("invalid_arguments: necrodancer_use_bomb takes no arguments", is_error=True)
+            return _tool_content("invalid_arguments: nd_use_bomb takes no arguments", is_error=True)
         result, error = self._bridge_call("bomb", {})
         if error is not None:
             return error
@@ -1134,14 +1138,14 @@ class McpStdioServer:
 
     def _call_get_known_map(self, arguments: dict[str, Any]) -> dict[str, Any]:
         if arguments:
-            return _tool_content("invalid_arguments: necrodancer_get_known_map takes no arguments", is_error=True)
+            return _tool_content("invalid_arguments: nd_get_known_map takes no arguments", is_error=True)
         result = self.ledger.as_dict()
         return _tool_content(_json_dumps(result), structured=result)
 
     def _call_get_state(self, arguments: dict[str, Any]) -> dict[str, Any]:
         if arguments:
             return _tool_content(
-                "invalid_arguments: necrodancer_get_state takes no arguments",
+                "invalid_arguments: nd_get_state takes no arguments",
                 is_error=True,
             )
         snapshot, error = self._bridge_call("get_state", {})
@@ -1157,7 +1161,7 @@ class McpStdioServer:
     def _call_act(self, arguments: dict[str, Any]) -> dict[str, Any]:
         if set(arguments) != {"direction"}:
             return _tool_content(
-                "invalid_arguments: necrodancer_act requires exactly one field, direction (up, down, left, or right)",
+                "invalid_arguments: nd_act requires exactly one field, direction (up, down, left, or right)",
                 is_error=True,
             )
         direction = arguments["direction"]
