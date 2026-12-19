@@ -1,5 +1,7 @@
 # NecroMCP v0.4.0 — 只读诊断参考
 
+> **历史快照（v0.4.0）。** 下方数量和诊断描述的是该版本。当前 v0.5.0 有 51 个工具、91 个测试；见 [视图、动作与 DebugCommand 工具](v05-tool-families.zh-CN.md) 和 [CHANGELOGS.zh-CN.md](../CHANGELOGS.zh-CN.md)。
+
 **简体中文** · [English](v04-tool-families.md) · [README](../README.zh-CN.md) · [Agent 操作手册](agent-playbook.zh-CN.md) · [邮箱协议](mailbox-protocol.zh-CN.md) · [文档索引](README.md)
 
 本页记录 **NecroMCP v0.4.0 新增的 9 个只读诊断工具**。它们加上 14 个核心运行控制工具与 27 个 v0.3.0 API 家族工具，总计 **50 个 nd_* MCP 工具**。外部工具名是 nd_ 加邮箱裸方法名（例如 nd_get_debug_state → get_debug_state）。邮件箱协议仍是 version 1，JSON-RPC、信封与超时规则不变。

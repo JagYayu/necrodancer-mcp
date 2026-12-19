@@ -325,3 +325,28 @@ Optional limit only: get_profiler {limit: integer 1–20, default 5}; read_log_t
 ### Evidence boundary
 
 All nine methods returned success in the paused local run after the fixes. get_profiler was observed with log_count:0 because performance logging was off; get_replay_state was observed only while inactive. Active profiler records, active replay branches, and uncommon availability paths are source/unit-checked only. No new state-changing surface exists. Full results and the source of truth are in [v0.4.0 read-only diagnostics](v04-tool-families.md).
+
+## Phase 25 addendum — view radius, named actions and DebugCommand tools (protocol v1 additive)
+
+**Status:** implemented and unit-tested on 2026-12-19; live calls and their boundaries are logged in the maintainer research notes and summarized below. The wire protocol is still version 1; existing shapes remain valid. The MCP surface is now 51 tools: 13 core (the separate bomb tool is gone), 27 API-family, nine diagnostics and two DebugCommand tools.
+
+### Additive view and action parameters
+
+- `get_view` accepts optional `radius`: an integer 1–8 (default 4). The view is a square centred on the player with side `2*radius+1` (at most 17×17 = 289 tiles), still gated by the game's visibility checks. The returned `view.radius` equals the requested radius. The MCP-only `include` field (non-empty unique subset of `tiles`, `entities`, `resources`) is a server-side projection: direct mailbox callers send only `radius` (or `{}`). The server validates the full snapshot and updates the known-map ledger before projecting. Invalid radii return `invalid_params` at the mailbox level or `invalid_arguments` in Python, before any request.
+- `act` accepts exactly the 11 named action tokens in its existing `direction` parameter: `up`, `down`, `left`, `right`, `wait`, `bomb`, `item_1`, `item_2`, `spell_1`, `spell_2`, `throw`. They map to the four Directions and `Action.Special` values IDLE (0), BOMB (11), ITEM_1 (9), ITEM_2 (10), SPELL_1 (13), SPELL_2 (14), THROW (12). The MCP `nd_act` tool now accepts `{"action": token}`, or the legacy `{"direction": token}` for directions only. The call still uses one `gameInput.add` call and is not pause-safe. No arbitrary action-id integer is accepted.
+- The bare mailbox `bomb` request and the MCP `nd_use_bomb` tool were removed. Use `act` with `{"direction":"bomb"}` (or `nd_act {"action":"bomb"}`). The old pause-safe bomb state machine source remains internal, unreachable from the MCP surface.
+
+### New bare methods (both additive, no arbitrary Lua)
+
+| Bare method | MCP tool | Params |
+|---|---|---|
+| `list_debug_commands` | `nd_list_debug_commands` | exactly `{}` |
+| `run_debug_command` | `nd_run_debug_command` | `{name: string, args?: array}`; name regex `^[A-Za-z_][A-Za-z0-9_]{0,95}$`; 0–16 args; defaults `[]` |
+
+`list_debug_commands` returns `{command_count, commands:[{name, params?}], note}`: direct function entries of `necro.debug.DebugCommands.commands` (sorted), with up-to-16 parameter hints from `DebugUtilities.getParameterNames` when available. Commands registered only through `event.debugCommand` are callable by name but not enumerable. The call is read-only.
+
+`run_debug_command` first requires `necro.debug.DebugEval.isEnabled()` — the same gate as Shift+F4. With the console disabled it returns `debug_console_disabled` and performs no action. With the gate enabled it mirrors the console's session flag by calling `remoteSettings.setLocalOverrideValue("debugConsole.used", true)` and an attempted upload, so the session's leaderboard is disqualified. It then calls `commandsTable[name](unpack(args,1,#args))` inside `pcall`. Success returns `{ok:true,name,args_count,result_type,leaderboard_disabled:true}` plus `result` only for number/boolean or a clipped string (≤400 chars). Errors: `invalid_params`, `api_unavailable`, `debug_console_disabled`, `unknown_command`, `debug_command_failed`, `internal_error`. No Lua source string is accepted; this is not an evaluator. Callers must verify effects with state/view/inventory/log reads and must not claim multiplayer or replay safety.
+
+### Evidence boundary
+
+91 Python standard-library tests pass (including the new view/action and v0.5 contracts). Lua modules pass Lua 5.1 syntax parsing. See [view, actions and DebugCommand reference](v05-tool-families.md) and [CHANGELOGS.md](../CHANGELOGS.md) for detail. API-family tools remain source/unit-only; the nine diagnostics' evidence boundary is unchanged from Phase 24.

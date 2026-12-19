@@ -1,6 +1,6 @@
 # NecroMCP v0.3.0 — API 家族工具参考
 
-> **历史快照（v0.3.0）。** 下面的数量与“未实机测试”的证据说明描述的是该版本。当前 v0.4.0 有 50 个工具、87 个测试；见 [v0.4.0 只读诊断](v04-tool-families.zh-CN.md) 和 [README](../README.zh-CN.md)。
+> **历史快照（v0.3.0）。** 下面的数量与“未实机测试”的证据说明描述的是该版本。后续 v0.5.0 有 51 个工具、91 个测试；见 [视图、动作与 DebugCommand 工具](v05-tool-families.zh-CN.md) 和 [README](../README.zh-CN.md)。
 
 **简体中文** · [English](v03-tool-families.md) · [README](../README.zh-CN.md) · [Agent 操作手册](agent-playbook.zh-CN.md) · [邮箱协议](mailbox-protocol.zh-CN.md) · [文档索引](README.md)
 

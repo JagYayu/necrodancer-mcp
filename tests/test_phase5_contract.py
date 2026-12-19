@@ -19,7 +19,7 @@ class Phase5StateMachineSourceContract(unittest.TestCase):
 
     def test_only_the_existing_act_and_new_step_call_gameinput_add(self):
         self.assertEqual(self.source.count('pcall(gameInput.add, '), 2)
-        self.assertIn('pcall(gameInput.add, direction, playerID)', self.source)
+        self.assertIn('pcall(gameInput.add, actionID, playerID)', self.source)
         self.assertIn('pcall(gameInput.add, p.direction, p.playerID)', self.source)
 
     def test_phase5_does_not_directly_assign_entities_health_or_turn(self):

@@ -1,5 +1,7 @@
 # NecroMCP v0.4.0 — read-only diagnostics reference
 
+> **Historical snapshot (v0.4.0).** Counts and diagnostics below describe that release. The current v0.5.0 surface has 51 tools and 91 tests; see [view, actions and DebugCommand tools](v05-tool-families.md) and [CHANGELOGS.md](../CHANGELOGS.md).
+
 **English** · [简体中文](v04-tool-families.zh-CN.md) · [README](../README.md) · [Agent playbook](agent-playbook.md) · [Mailbox protocol](mailbox-protocol.md) · [Docs index](README.md)
 
 This page documents the **nine read-only diagnostics added in NecroMCP v0.4.0**. They join the 14 core run-control tools and the 27 v0.3.0 API-family tools, giving **50 nd_* MCP tools** in total. The external tool name is nd_ + the bare mailbox method name (for example nd_get_debug_state → get_debug_state). It is still mailbox protocol version 1 with the same JSON-RPC, envelope and timeout rules.

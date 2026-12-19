@@ -28,13 +28,18 @@ from .mailbox import (
 MCP_PROTOCOL_VERSION = "2025-06-18"
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 ACT_DIRECTIONS = ("up", "down", "left", "right")
+ACT_TOKENS = ("up", "down", "left", "right", "wait", "bomb", "item_1", "item_2", "spell_1", "spell_2", "throw")
 STEP_TOKENS = ("up", "down", "left", "right", "wait")
 RUN_STEPS_MAX = 16
 VIEW_RADIUS = 4
+VIEW_RADIUS_MIN = 1
+VIEW_RADIUS_MAX = 8
+VIEW_INCLUDE = ("tiles", "entities", "resources")
 VIEW_TILE_KINDS = {"floor", "wall_or_obstacle", "hazard", "item", "unknown", "out_of_bounds"}
 from .planning import ExplorationLedger, plan_path
 from .v03_tools import TOOL_DEFINITIONS as V03_TOOL_DEFINITIONS, call_v03_tool, is_v03_tool
 from .v04_tools import TOOL_DEFINITIONS as V04_TOOL_DEFINITIONS, call_v04_tool, is_v04_tool
+from .v05_tools import TOOL_DEFINITIONS as V05_TOOL_DEFINITIONS, call_v05_tool, is_v05_tool
 
 SETTINGS_ALLOWLIST = ("music_volume", "sound_volume", "framerate_limit", "vsync")
 SETTINGS_WRITABLE = ("music_volume", "sound_volume", "vsync")
@@ -102,16 +107,19 @@ def _get_view_problem(snapshot: Any) -> str | None:
     view = snapshot.get("view")
     if not isinstance(view, dict) or set(view) != _VIEW_KEYS:
         return "get_view view fields are missing or unexpected"
-    if view.get("orientation") != _VIEW_ORIENTATION or view.get("radius") != VIEW_RADIUS:
+    radius = view.get("radius")
+    if (view.get("orientation") != _VIEW_ORIENTATION or not _is_int(radius)
+            or radius < VIEW_RADIUS_MIN or radius > VIEW_RADIUS_MAX):
         return "get_view orientation/radius mismatch"
+    side = 2 * radius + 1
     px, py = snapshot["x"], snapshot["y"]
     tiles = view.get("tiles")
-    if not isinstance(tiles, list) or len(tiles) != 81:
-        return "get_view tiles must be a 9x9 row-major array"
+    if not isinstance(tiles, list) or len(tiles) != side * side:
+        return "get_view tiles must be a row-major square array for its radius"
     for i, tile in enumerate(tiles):
         if not isinstance(tile, dict) or set(tile) != {"x", "y", "kind"}:
             return "get_view tile record shape mismatch"
-        if tile.get("x") != px - VIEW_RADIUS + (i % 9) or tile.get("y") != py - VIEW_RADIUS + (i // 9):
+        if tile.get("x") != px - radius + (i % side) or tile.get("y") != py - radius + (i // side):
             return "get_view tile order/coordinates mismatch"
         if tile.get("kind") not in VIEW_TILE_KINDS:
             return "get_view tile kind is not allowlisted"
@@ -152,6 +160,25 @@ def _get_view_problem(snapshot: Any) -> str | None:
         return "get_view truncated flags must be booleans"
     return None
 
+
+def _project_view(snapshot: dict[str, Any], include: tuple[str, ...] | None) -> dict[str, Any]:
+    """Return only the requested view payload groups; small metadata always stays."""
+    if include is None:
+        return snapshot
+    view = snapshot.get("view")
+    if not isinstance(view, dict):
+        return snapshot
+    projected: dict[str, Any] = {
+        "orientation": view["orientation"],
+        "radius": view["radius"],
+        "entity_count_total": view["entity_count_total"],
+        "truncated": view["truncated"],
+    }
+    for key in include:
+        projected[key] = view[key]
+    result = dict(snapshot)
+    result["view"] = projected
+    return result
 
 def _setting_value_problem(name: str, value: Any) -> str | None:
     """Validate one allowlisted writable setting value before any mailbox call."""
@@ -370,35 +397,42 @@ def _tool_definitions() -> list[dict[str, Any]]:
         _plan_path_tool_definition(),
         _move_to_tool_definition(),
         _get_inventory_tool_definition(),
-        _use_bomb_tool_definition(),
         _get_known_map_tool_definition(),
         *V03_TOOL_DEFINITIONS,
         *V04_TOOL_DEFINITIONS,
+        *V05_TOOL_DEFINITIONS,
     ]
 
 
 def _act_tool_definition() -> dict[str, Any]:
     return {
         "name": "nd_act",
-        "title": "Submit one NecroDancer direction",
+        "title": "Submit one normal NecroDancer player action",
         "description": (
-            "Submit exactly one direction for the current local single-player run "
-            "through NecroDancer's normal player Input.add path. The only allowed "
-            "directions are up, down, left and right. The result is accepted:true, "
-            "or accepted:false with reason input_blocked or input_rejected; it does "
-            "not guarantee movement. Call nd_get_state afterward. This never "
-            "writes position, health, enemies, or turn state directly."
+            "Submit one action through NecroDancer's normal player Input.add path. "
+            "action accepts an orthogonal direction (up, down, left, right) or a named "
+            "Action.Special token: wait (Idle), bomb, item_1, item_2, spell_1, spell_2, "
+            "throw. direction remains a legacy alias for the four directions. "
+            "Returns accepted:true, or accepted:false with reason input_blocked or "
+            "input_rejected; acceptance does not guarantee the action succeeds. "
+            "Call nd_get_state afterward. This never writes position, health, enemies, "
+            "or turn state directly."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": list(ACT_TOKENS),
+                    "description": "One lowercase action token. Use game knowledge to pick a special action.",
+                },
                 "direction": {
                     "type": "string",
                     "enum": list(ACT_DIRECTIONS),
-                    "description": "One lowercase orthogonal movement direction.",
-                }
+                    "description": "Legacy alias for the four movement directions; use action for new code.",
+                },
             },
-            "required": ["direction"],
+            "anyOf": [{"required": ["action"]}, {"required": ["direction"]}],
             "additionalProperties": False,
         },
         "annotations": {
@@ -408,7 +442,6 @@ def _act_tool_definition() -> dict[str, Any]:
             "openWorldHint": False,
         },
     }
-
 
 def _pause_tool_definition() -> dict[str, Any]:
     return {
@@ -489,13 +522,22 @@ def _get_view_tool_definition() -> dict[str, Any]:
         "description": (
             "Read-only, local single-player view for inspection. Outside a run it "
             "returns {in_run:false}; in a run it returns the get_state fields plus "
-            "a 9x9 local tile grid (radius 4; +x right, +y down), nearby visible "
-            "entities other than the primary player (attached visuals and labels "
-            "may appear), counters, inventory/equipment names and truncation flags. "
-            "Tile coverage is perception-gated and may contain unknown cells; this "
-            "is not an omniscient world dump. Never changes game state."
+            "a local tile grid (default radius 4; optional radius 1-8; +x right, "
+            "+y down), nearby visible entities other than the primary player, "
+            "counters, inventory/equipment names and truncation flags. Optional "
+            "include=[...] chooses any non-empty subset of tiles, entities, resources "
+            "to omit other large payload groups. Tile coverage is perception-gated "
+            "and may contain unknown cells; this is not an omniscient world dump. "
+            "Never changes game state."
         ),
-        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "radius": {"type": "integer", "minimum": VIEW_RADIUS_MIN, "maximum": VIEW_RADIUS_MAX, "default": VIEW_RADIUS},
+                "include": {"type": "array", "items": {"type": "string", "enum": list(VIEW_INCLUDE)}, "minItems": 1, "maxItems": 3, "uniqueItems": True},
+            },
+            "additionalProperties": False,
+        },
         "annotations": {
             "readOnlyHint": True,
             "destructiveHint": False,
@@ -503,7 +545,6 @@ def _get_view_tool_definition() -> dict[str, Any]:
             "openWorldHint": False,
         },
     }
-
 
 def _run_steps_tool_definition() -> dict[str, Any]:
     return {
@@ -830,14 +871,14 @@ class McpStdioServer:
                 return self._success_response(request_id, self._call_move_to(arguments))
             if name == "nd_get_inventory":
                 return self._success_response(request_id, self._call_get_inventory(arguments))
-            if name == "nd_use_bomb":
-                return self._success_response(request_id, self._call_use_bomb(arguments))
             if name == "nd_get_known_map":
                 return self._success_response(request_id, self._call_get_known_map(arguments))
             if is_v03_tool(name):
                 return self._success_response(request_id, call_v03_tool(self, name, arguments))
             if is_v04_tool(name):
                 return self._success_response(request_id, call_v04_tool(self, name, arguments))
+            if is_v05_tool(name):
+                return self._success_response(request_id, call_v05_tool(self, name, arguments))
             return self._error_response(request_id, -32602, f"Unknown tool: {name}")
 
         return self._error_response(request_id, -32601, f"Method not found: {method}")
@@ -917,9 +958,10 @@ class McpStdioServer:
             )
         return _tool_content(_json_dumps(result), structured=result)
 
-    def _read_view_snapshot(self) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    def _read_view_snapshot(self, radius: int = VIEW_RADIUS) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
         """Fetch one validated fresh view, then transparently update the local ledger."""
-        snapshot, error = self._bridge_call("get_view", {})
+        wire_params = {} if radius == VIEW_RADIUS else {"radius": radius}
+        snapshot, error = self._bridge_call("get_view", wire_params)
         if error is not None:
             return None, error
         problem = _get_view_problem(snapshot)
@@ -930,13 +972,25 @@ class McpStdioServer:
         return snapshot, None
 
     def _call_get_view(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        if arguments:
-            return _tool_content("invalid_arguments: nd_get_view takes no arguments", is_error=True)
-        snapshot, error = self._read_view_snapshot()
+        unknown = set(arguments) - {"radius", "include"}
+        if unknown:
+            return _tool_content("invalid_arguments: nd_get_view accepts only optional radius and include", is_error=True)
+        radius = arguments.get("radius", VIEW_RADIUS)
+        if not _is_int(radius) or radius < VIEW_RADIUS_MIN or radius > VIEW_RADIUS_MAX:
+            return _tool_content(f"invalid_arguments: radius must be an integer from {VIEW_RADIUS_MIN} to {VIEW_RADIUS_MAX}", is_error=True)
+        include = arguments.get("include")
+        if include is not None:
+            if (not isinstance(include, list) or not 1 <= len(include) <= len(VIEW_INCLUDE)
+                    or any(not isinstance(item, str) or item not in VIEW_INCLUDE for item in include)
+                    or len(set(include)) != len(include)):
+                return _tool_content("invalid_arguments: include must be a non-empty unique subset of: tiles, entities, resources", is_error=True)
+            include = tuple(include)
+        snapshot, error = self._read_view_snapshot(radius)
         if error is not None:
             return error
         assert snapshot is not None
-        return _tool_content(_json_dumps(snapshot), structured=snapshot)
+        result = _project_view(snapshot, include)
+        return _tool_content(_json_dumps(result), structured=result)
 
     def _call_run_steps(self, arguments: dict[str, Any]) -> dict[str, Any]:
         if set(arguments) != {"actions"}:
@@ -1163,22 +1217,22 @@ class McpStdioServer:
         return _tool_content(text, structured=snapshot)
 
     def _call_act(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        if set(arguments) != {"direction"}:
-            return _tool_content(
-                "invalid_arguments: nd_act requires exactly one field, direction (up, down, left, or right)",
-                is_error=True,
-            )
-        direction = arguments["direction"]
-        if not isinstance(direction, str) or direction not in ACT_DIRECTIONS:
-            return _tool_content(
-                "invalid_direction: direction must be exactly one of: up, down, left, right",
-                is_error=True,
-            )
-        result, error = self._bridge_call("act", {"direction": direction})
+        if set(arguments) == {"direction"}:
+            action = arguments["direction"]
+            valid = isinstance(action, str) and action in ACT_DIRECTIONS
+            if not valid:
+                return _tool_content("invalid_direction: direction must be exactly one of: up, down, left, right", is_error=True)
+        elif set(arguments) == {"action"}:
+            action = arguments["action"]
+            valid = isinstance(action, str) and action in ACT_TOKENS
+            if not valid:
+                return _tool_content("invalid_action: action must be exactly one of: " + ", ".join(ACT_TOKENS), is_error=True)
+        else:
+            return _tool_content("invalid_arguments: nd_act requires exactly one field, action (or legacy direction)", is_error=True)
+        result, error = self._bridge_call("act", {"direction": action})
         if error is not None:
             return error
         assert result is not None
-
         if not isinstance(result.get("accepted"), bool):
             return _tool_content("mailbox protocol error: act result has no boolean accepted field", is_error=True)
         return _tool_content(_json_dumps(result), structured=result)

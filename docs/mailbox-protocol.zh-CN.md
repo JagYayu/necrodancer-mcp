@@ -325,3 +325,28 @@ Lua 使用 `print`，并以前缀 `[NECROMCP]` 记录生命周期事件（启动
 ### 证据边界
 
 修正后九个方法在暂停的本地运行中全部返回成功。get_profiler 是在性能记录关闭时观测的（log_count:0）；get_replay_state 只在未激活时观测。激活 profiler 记录、激活 replay 分支与不常见可用性路径仍只有源码/单元测试证据。没有新增状态修改接口。完整结果与事实来源见 [v0.4.0 只读诊断](v04-tool-families.zh-CN.md)。
+
+## 第 25 阶段增补 — 视图半径、具名动作与 DebugCommand（协议 v1 增量）
+
+**状态：** 2026-12-19 已完成实现与单元测试；实机调用与边界记录在维护者 research 记录和下方摘要中。线协议仍为版本 1，旧结构保持有效。MCP 工具面现在共 51 个：13 个核心（独立炸弹工具已移除）、27 个 API 家族、9 个诊断和 2 个 DebugCommand 工具。
+
+### 增量的视图与动作参数
+
+- `get_view` 接受可选 `radius`：整数 1–8（默认 4）。视图是以玩家为中心的正方形，边长 `2*radius+1`（最多 17×17 = 289 格），仍受游戏可见性检查。返回的 `view.radius` 等于请求的半径。`include` 只属于 MCP：它是服务器端投影（`tiles`、`entities`、`resources` 的非空无重复子集）；直接邮箱调用只发 `radius` 或 `{}`。服务器先校验完整快照并更新已知地图账本，然后才投影。非法半径在邮箱层返回 `invalid_params`，在 Python 层返回 `invalid_arguments`，且不发送请求。
+- `act` 在其原有 `direction` 参数中接受 11 个具名动作 token：`up`、`down`、`left`、`right`、`wait`、`bomb`、`item_1`、`item_2`、`spell_1`、`spell_2`、`throw`。对应四个 Direction 与 `Action.Special` 值 IDLE(0)、BOMB(11)、ITEM_1(9)、ITEM_2(10)、SPELL_1(13)、SPELL_2(14)、THROW(12)。MCP 的 `nd_act` 现在接受 `{"action": token}`，或仅对方向兼容旧 `{"direction": token}`。仍只是一次 `gameInput.add` 调用，不是暂停安全路径，也不接受任意 action-id 整数。
+- 裸邮箱方法 `bomb` 与 MCP 工具 `nd_use_bomb` 已移除。用 `act {"direction":"bomb"}`（或 `nd_act {"action":"bomb"}`）替代。旧的暂停安全炸弹状态机源码仍在内部，但 MCP 工具面无法到达。
+
+### 新的裸方法（均为增量，不求值任意 Lua）
+
+| 裸方法 | MCP 工具 | 参数 |
+|---|---|---|
+| `list_debug_commands` | `nd_list_debug_commands` | 恰好 `{}` |
+| `run_debug_command` | `nd_run_debug_command` | `{name: string, args?: array}`；name 满足 `^[A-Za-z_][A-Za-z0-9_]{0,95}$`；0–16 个 args；默认 `[]` |
+
+`list_debug_commands` 返回 `{command_count, commands:[{name, params?}], note}`：`necro.debug.DebugCommands.commands` 的直接函数项（已排序），可用时附带来自 `DebugUtilities.getParameterNames` 的最多 16 个参数提示。仅通过 `event.debugCommand` 注册的命令可按名调用，但不能在此枚举。该调用只读。
+
+`run_debug_command` 首先要求 `necro.debug.DebugEval.isEnabled()`——与 Shift+F4 相同的门控。控制台禁用时返回 `debug_console_disabled` 且不执行任何操作。门控开启时，它镜像控制台的会话标志：调用 `remoteSettings.setLocalOverrideValue("debugConsole.used", true)` 并尝试上传，因此本次会话的排行榜失效；然后在 `pcall` 内调用 `commandsTable[name](unpack(args,1,#args))`。成功返回 `{ok:true,name,args_count,result_type,leaderboard_disabled:true}`，并且只在 number/boolean 或截断到 400 字符以内的字符串时附带 `result`。错误：`invalid_params`、`api_unavailable`、`debug_console_disabled`、`unknown_command`、`debug_command_failed`、`internal_error`。不接受 Lua 源码字符串，这不是求值器。调用者必须用 state/view/inventory/log 读取验证效果，不得声称多人或回放安全。
+
+### 证据边界
+
+91 个 Python 标准库测试通过（含新 view/action 与 v0.5 契约）。Lua 模块通过 Lua 5.1 语法解析。细节见 [视图、动作与 DebugCommand 参考](v05-tool-families.zh-CN.md) 与 [CHANGELOGS.zh-CN.md](../CHANGELOGS.zh-CN.md)。API 家族工具仍只有源码/单元测试证据；九个诊断的证据边界见第 24 阶段，未改变。

@@ -4,7 +4,7 @@ import json
 import unittest
 
 from necrodancer_mcp.mailbox import MailboxResponseError, MailboxTimeout
-from necrodancer_mcp.server import ACT_DIRECTIONS, STEP_TOKENS, McpStdioServer, _tool_definitions
+from necrodancer_mcp.server import ACT_DIRECTIONS, ACT_TOKENS, STEP_TOKENS, McpStdioServer, _tool_definitions
 
 
 class FakeMailbox:
@@ -21,9 +21,10 @@ class FakeMailbox:
 
 
 class ServerToolTests(unittest.TestCase):
-    def test_tool_list_has_the_14_core_27_v03_and_9_v04_tools(self):
+    def test_tool_list_has_the_13_core_27_v03_9_v04_and_2_v05_tools(self):
         from necrodancer_mcp.v03_tools import NEW_TOOL_NAMES
         from necrodancer_mcp.v04_tools import NEW_TOOL_NAMES as V04_NEW_TOOL_NAMES
+        from necrodancer_mcp.v05_tools import NEW_TOOL_NAMES as V05_NEW_TOOL_NAMES
         definitions = _tool_definitions()
         names = [d["name"] for d in definitions]
         self.assertEqual(names, [
@@ -31,17 +32,17 @@ class ServerToolTests(unittest.TestCase):
             "nd_resume", "nd_step", "nd_get_view",
             "nd_run_steps", "nd_get_settings", "nd_set_setting",
             "nd_plan_path", "nd_move_to", "nd_get_inventory",
-            "nd_use_bomb", "nd_get_known_map",
-        ] + list(NEW_TOOL_NAMES) + list(V04_NEW_TOOL_NAMES))
-        self.assertEqual(len(definitions), 50)
-        for definition in definitions[14:]:
+            "nd_get_known_map",
+        ] + list(NEW_TOOL_NAMES) + list(V04_NEW_TOOL_NAMES) + list(V05_NEW_TOOL_NAMES))
+        self.assertEqual(len(definitions), 51)
+        for definition in definitions[13:]:
             self.assertIs(definition["inputSchema"]["additionalProperties"], False)
-            self.assertEqual(definition["annotations"]["readOnlyHint"], definition["name"] not in {"nd_skip_cutscene", "nd_set_local_coop_count"})
+            self.assertEqual(definition["annotations"]["readOnlyHint"], definition["name"] not in {"nd_skip_cutscene", "nd_set_local_coop_count", "nd_run_debug_command"})
             self.assertFalse(definition["annotations"]["openWorldHint"])
         act = definitions[1]
-        self.assertEqual(act["inputSchema"]["properties"]["direction"]["enum"],
-                         ["up", "down", "left", "right"])
-        self.assertEqual(act["inputSchema"]["required"], ["direction"])
+        self.assertEqual(act["inputSchema"]["properties"]["action"]["enum"], list(ACT_TOKENS))
+        self.assertEqual(act["inputSchema"]["properties"]["direction"]["enum"], ["up", "down", "left", "right"])
+        self.assertEqual(act["inputSchema"]["anyOf"], [{"required": ["action"]}, {"required": ["direction"]}])
         self.assertIs(act["inputSchema"]["additionalProperties"], False)
         self.assertFalse(act["annotations"]["readOnlyHint"])
         for control in definitions[2:4]:
@@ -58,7 +59,7 @@ class ServerToolTests(unittest.TestCase):
         self.assertEqual(definitions[6]["inputSchema"]["properties"]["actions"]["maxItems"], 16)
         self.assertEqual(definitions[8]["inputSchema"]["properties"]["name"]["enum"], ["music_volume", "sound_volume", "vsync"])
         self.assertIs(definitions[8]["inputSchema"]["additionalProperties"], False)
-        for index, expected_read_only in ((9, True), (10, False), (11, True), (12, False), (13, True)):
+        for index, expected_read_only in ((9, True), (10, False), (11, True), (12, True)):
             self.assertEqual(definitions[index]["annotations"]["readOnlyHint"], expected_read_only)
         self.assertEqual(definitions[9]["inputSchema"]["required"], ["x", "y"])
         self.assertEqual(definitions[10]["inputSchema"]["required"], ["x", "y"])
@@ -84,7 +85,7 @@ class ServerToolTests(unittest.TestCase):
                 self.assertEqual(result["structuredContent"], {"accepted": False, "reason": "input_blocked"})
 
     def test_invalid_direction_is_rejected_before_any_mailbox_write(self):
-        for direction in ("diagonal", "wait", "UP", "", "up ", None, 1):
+        for direction in ("diagonal", "UP", "", "up ", None, 1):
             with self.subTest(direction=direction):
                 box = FakeMailbox()
                 result = McpStdioServer(box)._call_act({"direction": direction})

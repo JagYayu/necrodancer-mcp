@@ -15,6 +15,7 @@ function M.new(ctx, protocol, readers, settings, actions, control, extraHandlers
 	local writeAllowlistedSetting = settings.writeAllowlistedSetting
 	local SETTING_WRITE_RULES = settings.SETTING_WRITE_RULES
 	local DIRECTIONS = actions.DIRECTIONS
+	local ACT_TOKENS = actions.ACT_TOKENS
 	local performAct = actions.performAct
 	local beginPause = control.beginPause
 	local beginResume = control.beginResume
@@ -71,10 +72,18 @@ function M.new(ctx, protocol, readers, settings, actions, control, extraHandlers
 		end
 
 		if req.method == "get_view" then
-			if next(req.params) ~= nil then
-				return respondError(id, "invalid_params", "get_view params must be an empty object"), id, "get_view", "invalid_params"
+			for key in pairs(req.params) do
+				if key ~= "radius" then
+					return respondError(id, "invalid_params", "get_view params accepts only optional radius"), id, "get_view", "invalid_params"
+				end
 			end
-			local okView, snapshot = pcall(readView)
+			local radius = req.params.radius
+			if radius == nil then
+				radius = 4
+			elseif type(radius) ~= "number" or radius ~= math.floor(radius) or radius < 1 or radius > 8 then
+				return respondError(id, "invalid_params", "radius must be an integer from 1 to 8"), id, "get_view", "invalid_params"
+			end
+			local okView, snapshot = pcall(readView, radius)
 			if not okView then
 				return respondError(id, "internal_error", "get_view failed: " .. oneLine(snapshot, 300)), id, "get_view", "internal_error"
 			end
@@ -151,11 +160,11 @@ function M.new(ctx, protocol, readers, settings, actions, control, extraHandlers
 					return respondError(id, "invalid_params", "act params accepts only direction"), id, "act", "invalid_params"
 				end
 			end
-			local direction = req.params.direction
-			if type(direction) ~= "string" or DIRECTIONS[direction] == nil then
-				return respondError(id, "invalid_params", "direction must be exactly one of: up, down, left, right"), id, "act", "invalid_params"
+			local actionName = req.params.direction
+			if type(actionName) ~= "string" or ACT_TOKENS[actionName] == nil then
+				return respondError(id, "invalid_params", "direction must be exactly one of: up, down, left, right, wait, bomb, item_1, item_2, spell_1, spell_2, throw"), id, "act", "invalid_params"
 			end
-			local okAct, result, code, message = pcall(performAct, direction)
+			local okAct, result, code, message = pcall(performAct, actionName)
 			if not okAct then
 				return respondError(id, "internal_error", "act failed: " .. oneLine(result, 300)), id, "act", "internal_error"
 			end
@@ -178,9 +187,6 @@ function M.new(ctx, protocol, readers, settings, actions, control, extraHandlers
 		end
 		if req.method == "step" then
 			return beginStep(id, req.params)
-		end
-		if req.method == "bomb" then
-			return beginBomb(id, req.params)
 		end
 		if req.method == "run_steps" then
 			return beginRunSteps(id, req.params)

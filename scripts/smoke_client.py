@@ -212,7 +212,7 @@ def main(argv: list[str] | None = None) -> int:
             {
                 "protocolVersion": "2025-06-18",
                 "capabilities": {},
-                "clientInfo": {"name": "necrodancer-mcp-smoke", "version": "0.3.0"},
+                "clientInfo": {"name": "necrodancer-mcp-smoke", "version": "0.5.0"},
             },
             wait_s=wait_s,
         )
@@ -229,13 +229,7 @@ def main(argv: list[str] | None = None) -> int:
         if not isinstance(tools, list):
             raise SmokeFailure(f"tools/list has no tools array: {listed!r}")
         tool_names = [tool.get("name") for tool in tools if isinstance(tool, dict)]
-        expected_tools = {
-            "nd_get_state", "nd_act", "nd_pause",
-            "nd_resume", "nd_step", "nd_get_view",
-            "nd_run_steps", "nd_get_settings", "nd_set_setting",
-            "nd_plan_path", "nd_move_to", "nd_get_inventory",
-            "nd_use_bomb", "nd_get_known_map",
-        }
+        expected_tools = set(json.loads(r'''["nd_get_state","nd_act","nd_pause","nd_resume","nd_step","nd_get_view","nd_run_steps","nd_get_settings","nd_set_setting","nd_plan_path","nd_move_to","nd_get_inventory","nd_get_known_map","nd_get_music","nd_get_beat","nd_get_time_scale","nd_get_autosave","nd_get_cutscene","nd_skip_cutscene","nd_get_character_select","nd_get_chat","nd_get_blocklist","nd_get_session","nd_list_players","nd_get_instance","nd_set_local_coop_count","nd_get_leaderboard_summary","nd_get_personal_stats","nd_list_replays","nd_list_dungeons","nd_get_win_streak","nd_list_languages","nd_translate","nd_get_menu","nd_list_mods","nd_get_mod","nd_get_content_availability","nd_get_level_info","nd_get_level_plan","nd_get_run_summary","nd_get_debug_state","nd_get_performance","nd_get_profiler","nd_get_state_control","nd_get_window_state","nd_get_input_state","nd_get_sync_state","nd_get_replay_state","nd_read_log_tail","nd_list_debug_commands","nd_run_debug_command"]'''))
         if set(tool_names) != expected_tools:
             raise SmokeFailure(f"tools/list must expose exactly {sorted(expected_tools)}: {tool_names}")
 

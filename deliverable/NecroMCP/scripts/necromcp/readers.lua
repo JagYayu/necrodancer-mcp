@@ -73,7 +73,7 @@ function M.new(ctx)
 	end
 
 
-	local VIEW_RADIUS = 4
+	local VIEW_RADIUS = 4 -- default radius; an explicit 1..8 radius may be supplied by get_view
 	local MAX_NEARBY_ENTITIES = 24
 	local MAX_ITEM_NAMES = 16
 
@@ -105,7 +105,8 @@ function M.new(ctx)
 	end
 
 	-- Read-only local view. Only revealed tiles and currently visible entities are reported.
-	local function readView()
+	local function readView(radius)
+		if radius == nil then radius = VIEW_RADIUS end
 		local snapshot = readState()
 		if not snapshot.in_run then
 			return { in_run = false }
@@ -124,7 +125,7 @@ function M.new(ctx)
 			if type(eid) == "number" and type(pos) == "table" and isFiniteNumber(pos.x) and isFiniteNumber(pos.y) then
 				local ex, ey = pos.x, pos.y
 				local dx, dy = ex - px, ey - py
-				if eid ~= snapshot.entity_id and math.abs(dx) <= VIEW_RADIUS and math.abs(dy) <= VIEW_RADIUS then
+				if eid ~= snapshot.entity_id and math.abs(dx) <= radius and math.abs(dy) <= radius then
 					local shown = vision.isVisible(ex, ey)
 					local vis = entity.visibility
 					if shown and not (type(vis) == "table" and vis.visible == false) then
@@ -168,8 +169,8 @@ function M.new(ctx)
 		end
 
 		local tiles = {}
-		for gy = py - VIEW_RADIUS, py + VIEW_RADIUS do
-			for gx = px - VIEW_RADIUS, px + VIEW_RADIUS do
+		for gy = py - radius, py + radius do
+			for gx = px - radius, px + radius do
 				local kind
 				if not tile.isInBounds(gx, gy) then
 					kind = "out_of_bounds"
@@ -224,7 +225,7 @@ function M.new(ctx)
 
 		snapshot.view = {
 			orientation = "+x right, +y down; up is y-1",
-			radius = VIEW_RADIUS,
+			radius = radius,
 			tiles = tiles,
 			entities = entities,
 			entity_count_total = #nearbyAll,

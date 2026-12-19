@@ -1,6 +1,6 @@
 # NecroMCP v0.3.0 — API-family tool reference
 
-> **Historical snapshot (v0.3.0).** Counts and the not-live-tested evidence statement below describe that release. The current v0.4.0 surface has 50 tools and 87 tests; see [v0.4.0 read-only diagnostics](v04-tool-families.md) and the [README](../README.md).
+> **Historical snapshot (v0.3.0).** Counts and the not-live-tested evidence statement below describe that release. The later v0.5.0 surface has 51 tools and 91 tests; see [view, actions and DebugCommand tools](v05-tool-families.md) and the [README](../README.md).
 
 **English** · [简体中文](v03-tool-families.zh-CN.md) · [README](../README.md) · [Agent playbook](agent-playbook.md) · [Mailbox protocol](mailbox-protocol.md) · [Docs index](README.md)
 

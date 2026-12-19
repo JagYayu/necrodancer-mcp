@@ -25,10 +25,27 @@ function M.new(ctx, protocol)
 		wait = action.Special.IDLE,
 	}
 
-	local function performAct(directionName)
-		local direction = DIRECTIONS[directionName]
-		if direction == nil then
-			return nil, "invalid_params", "direction must be exactly one of: up, down, left, right"
+	local SPECIAL_ACTIONS = {
+		wait = action.Special.IDLE,
+		bomb = action.Special.BOMB,
+		item_1 = action.Special.ITEM_1,
+		item_2 = action.Special.ITEM_2,
+		spell_1 = action.Special.SPELL_1,
+		spell_2 = action.Special.SPELL_2,
+		throw = action.Special.THROW,
+	}
+
+	local ACT_TOKENS = {
+		up = DIRECTIONS.up, down = DIRECTIONS.down, left = DIRECTIONS.left, right = DIRECTIONS.right,
+		wait = SPECIAL_ACTIONS.wait, bomb = SPECIAL_ACTIONS.bomb, item_1 = SPECIAL_ACTIONS.item_1,
+		item_2 = SPECIAL_ACTIONS.item_2, spell_1 = SPECIAL_ACTIONS.spell_1, spell_2 = SPECIAL_ACTIONS.spell_2,
+		throw = SPECIAL_ACTIONS.throw,
+	}
+
+	local function performAct(actionName)
+		local actionID = ACT_TOKENS[actionName]
+		if actionID == nil then
+			return nil, "invalid_params", "action must be exactly one of: up, down, left, right, wait, bomb, item_1, item_2, spell_1, spell_2, throw"
 		end
 		if not gameState.isInGame() or gameState.isInLobby() then
 			return nil, "not_in_run", "act requires a loaded local run"
@@ -50,7 +67,7 @@ function M.new(ctx, protocol)
 			return { accepted = false, reason = "input_blocked" }
 		end
 
-		local okCall, accepted = pcall(gameInput.add, direction, playerID)
+		local okCall, accepted = pcall(gameInput.add, actionID, playerID)
 		if not okCall then
 			return nil, "internal_error", "Input.add failed: " .. oneLine(accepted, 300)
 		end
@@ -63,6 +80,7 @@ function M.new(ctx, protocol)
 	return {
 		DIRECTIONS = DIRECTIONS,
 		STEP_ACTIONS = STEP_ACTIONS,
+		ACT_TOKENS = ACT_TOKENS,
 		performAct = performAct,
 	}
 end
