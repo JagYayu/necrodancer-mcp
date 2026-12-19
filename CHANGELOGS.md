@@ -1,3 +1,14 @@
+## v1.0.1 — 2026-12-19
+
+### Added
+
+- `necrodancer-mcp-uninstall` (also `python -m necrodancer_mcp.uninstall`): preview by default, then `--yes` removes only the validated `%LOCALAPPDATA%\NecroDancer\mods\NecroMCP` and mailbox `%LOCALAPPDATA%\NecroDancer\NecroMCP` directories. It recognizes mod.json namespace/name `NecroMCP` plus `scripts/main.lua` and allows only request.json, response.json and response.json.tmp in the mailbox; unexpected entries block both deletions unless `--force` is explicitly chosen. Supports `--keep-mod`, `--keep-mailbox`, `--json`, `--mods-root`, `--mailbox-dir`. It does not touch game config, saves, Steam files other mods, the Python package, or MCP host configuration.
+- Bilingual README Uninstall sections (disable the mod and exit the game first, remove the host entry, preview then delete, uninstall the Python package if persistent) and 5 uninstall tests (suite 104 → 109 tests).
+
+### Changed
+
+- Metadata and smoke client now report 1.0.1. Tool surface unchanged: 79 `nd_*` tools, 66-line main.lua + 18 inert modules, one event.tick registration. README test counts and a leftover 59-line main.lua mention were corrected.
+
 ## v1.0.0 — 2026-12-19
 
 ### Corrected

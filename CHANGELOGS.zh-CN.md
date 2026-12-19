@@ -1,3 +1,14 @@
+## v1.0.1 — 2026-12-19
+
+### 新增
+
+- `necrodancer-mcp-uninstall`（也等于 `python -m necrodancer_mcp.uninstall`）：默认预览，`--yes` 才删除；仅清理校验通过的 `%LOCALAPPDATA%\NecroDancer\mods\NecroMCP` 和 mailbox `%LOCALAPPDATA%\NecroDancer\NecroMCP`。识别 mod.json 的 namespace/name `NecroMCP` 与 `scripts/main.lua`，mailbox 只允许 request.json、response.json、response.json.tmp；发现其他条目就两侧都不删，除非明确 `--force`。支持 `--keep-mod`、`--keep-mailbox`、`--json`、`--mods-root`、`--mailbox-dir`。不会改游戏配置、存档、Steam 文件、其他 Mod、Python 包或 MCP host 配置。
+- 中英 README 的卸载章节（先停用并退出游戏、移除 host 条目、预览后再删、持久安装时卸 Python 包）和 5 个卸载测试（测试总数 104 → 109）。
+
+### 变更
+
+- 元数据和 smoke client 报告 1.0.1。工具面不变：79 个 `nd_*` 工具、66 行 main.lua + 18 个惰性模块、一次 event.tick 注册。修正了 README 测试数和残留的 59 行 main.lua 说法。
+
 ## v1.0.0 — 2026-12-19
 
 ### 更正

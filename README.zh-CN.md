@@ -2,7 +2,7 @@
 
 <img src="docs/assets/necromcp-banner.svg" alt="NecroMCP — Crypt of the NecroDancer 本地单人桥" width="100%" />
 
-[![游戏快照](https://img.shields.io/badge/game-v4.2.1--b5713-8b5cf6.svg)](#兼容性与验证) [![传输](https://img.shields.io/badge/MCP-stdio-2d79c7.svg)](#工作原理) [![测试](https://img.shields.io/badge/tests-104%20passing-22c55e.svg)](#开发) [![范围](https://img.shields.io/badge/scope-local%20single--player%20only-d97706.svg)](#安全模型) [![许可证](https://img.shields.io/badge/license-WTFPL-16a34a.svg)](LICENSE)
+[![游戏快照](https://img.shields.io/badge/game-v4.2.1--b5713-8b5cf6.svg)](#兼容性与验证) [![传输](https://img.shields.io/badge/MCP-stdio-2d79c7.svg)](#工作原理) [![测试](https://img.shields.io/badge/tests-109%20passing-22c55e.svg)](#开发) [![范围](https://img.shields.io/badge/scope-local%20single--player%20only-d97706.svg)](#安全模型) [![许可证](https://img.shields.io/badge/license-WTFPL-16a34a.svg)](LICENSE)
 
 [English](README.md) · **简体中文** · [Agent 操作手册](docs/agent-playbook.zh-CN.md) · [工具参考](docs/tool-reference.zh-CN.md) · [Mailbox 协议](docs/mailbox-protocol.zh-CN.md) · [文档索引](docs/README.md) · [版本变更](CHANGELOGS.zh-CN.md)
 
@@ -54,6 +54,17 @@ NecroMCP 是一个小型游戏内 Mod 加本地 stdio [Model Context Protocol](h
    7. **不靠截图调试。** nd_get_debug_state 看门控，nd_get_errors 看实时错误。控制台门控开启时，nd_list_debug_commands / nd_run_debug_command 可运行已注册 DebugCommand（如 spawn ["Slime",1,0]），并设置本次会话排行榜失效。要执行代码用 ⚠ nd_run_lua：它用 core.StandardLibrary.loadstring + debug 指令预算，是沙箱逃逸。不靠截图改变状态可用 nd_scenario_*（同一 DebugCommand 门控、排行榜失效），暂停时用 ⚠ nd_reload_mod；用 nd_trace_events 做有界事件观测；nd_list_enums/nd_get_enum 提供 accepted_names；nd_get_event_handlers 支持 mod 过滤。
 
 超时后先重读状态，绝不自动重发。完整检查表与恢复表在 [Agent 操作手册](docs/agent-playbook.zh-CN.md)；所有 79 个工具的参数、默认值、警告在 [工具参考](docs/tool-reference.zh-CN.md)。
+
+## 卸载
+
+1. **停用 Mod，退出游戏。** 在 **自定义 → 模组** 中关闭 NecroMCP，然后完全退出游戏。不要在运行中的对局仍加载它时直接删目录。
+2. **移除 MCP host 里的服务器条目**（例如 DSH 的连接器设置），并停止启动它的 host 或独立服务器。
+3. **先预览磁盘清理，再确认删除。** Python 包提供标准库卸载入口：
+   - 已安装包：`necrodancer-mcp-uninstall`（等同于 `python -m necrodancer_mcp.uninstall`）
+   - 临时 uvx：`uvx --from git+https://github.com/JagYayu/necrodancer-mcp.git necrodancer-mcp-uninstall`
+
+   默认只预览。确认列出的目标后加 `--yes` 才删除。它只会移除它拥有的两个目录：`%LOCALAPPDATA%\NecroDancer\mods\NecroMCP`（检查 mod.json 的 namespace/name 为 `NecroMCP` 且有 `scripts/main.lua`）和 `%LOCALAPPDATA%\NecroDancer\NecroMCP`（mailbox；只允许 request.json、response.json、response.json.tmp）。目录里有多余文件就拒绝，不会删任何东西。`--keep-mod` / `--keep-mailbox` 可跳过一侧；只有检查过异常目录后才用 `--force`。`--json` 输出机器可读报告；可用 `--mods-root`、`--mailbox-dir` 或环境变量 `NECRODANCER_MODS` / `NECRODANCER_MAILBOX` 改路径。
+4. **卸载 Python 包**（如果做过持久安装）：`pip uninstall necrodancer-mcp`；用 uv tool 安装的则 `uv tool uninstall necrodancer-mcp`。uvx 用的是临时环境，无需另卸。卸载器不会改 MCP host 配置、游戏配置、存档、Steam 文件或其他 Mod。
 
 ### 运行权限（先读，否则很多工具会不可用）
 
@@ -118,7 +129,7 @@ system.mod.ModLoader
 
 python -m unittest discover -s tests -v
 
-- 104 个标准库单元测试覆盖协议、暂停安全步进、全部工具契约与 Lua 模块不变量。
+- 109 个标准库单元测试覆盖协议、暂停安全步进、全部工具契约与 Lua 模块不变量。
 - 事实来源：necrodancer_mcp/（服务器、mailbox、规划与工具注册表）、mods/NecroMCP/scripts/necromcp/（18 个 Lua 模块；main.lua 是 66 行启动胶水，只有一次 event.tick 注册）。
 - scripts/smoke_client.py 是独立的 stdio 冒烟客户端。
 - 贡献规则见 [CONTRIBUTING.md](CONTRIBUTING.md)：欢迎 issue；本仓库不接受 Pull Request。
@@ -128,7 +139,7 @@ python -m unittest discover -s tests -v
 | 范围 | 已验证 | 边界 |
 |---|---|---|
 | 核心桥、暂停安全步进、视图、设置、规划、背包、炸弹 | Windows 本地单人对局实机 | 单快照；未测多人/回放 |
-| 协议错误与边界 | 104 个单元测试与源码审阅 | 部分分支只有源码/单元证据 |
+| 协议错误与边界 | 109 个单元测试与源码审阅 | 部分分支只有源码/单元证据 |
 | API 家族工具（27） | 源码、契约测试、合成 Lua fixture | 不是全部实机 |
 | 只读诊断（9） | 九个都在暂停本地局实机调用；两轮修复 | profiler 空、replay 未激活，分支只有源码/单元证据 |
 | v0.6 工具（21） | 每个都实机调用；最终重载修复直接缺陷 | 罕见可用性、激活的 profiler/replay 仍只有源码/单元证据 |

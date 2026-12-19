@@ -2,7 +2,7 @@
 
 <img src="docs/assets/necromcp-banner.svg" alt="NecroMCP — a local single-player bridge for Crypt of the NecroDancer" width="100%" />
 
-[![Game snapshot](https://img.shields.io/badge/game-v4.2.1--b5713-8b5cf6.svg)](#compatibility-and-validation) [![Transport](https://img.shields.io/badge/MCP-stdio-2d79c7.svg)](#how-it-works) [![Tests](https://img.shields.io/badge/tests-104%20passing-22c55e.svg)](#development) [![Scope](https://img.shields.io/badge/scope-local%20single--player%20only-d97706.svg)](#safety-model) [![License](https://img.shields.io/badge/license-WTFPL-16a34a.svg)](LICENSE)
+[![Game snapshot](https://img.shields.io/badge/game-v4.2.1--b5713-8b5cf6.svg)](#compatibility-and-validation) [![Transport](https://img.shields.io/badge/MCP-stdio-2d79c7.svg)](#how-it-works) [![Tests](https://img.shields.io/badge/tests-109%20passing-22c55e.svg)](#development) [![Scope](https://img.shields.io/badge/scope-local%20single--player%20only-d97706.svg)](#safety-model) [![License](https://img.shields.io/badge/license-WTFPL-16a34a.svg)](LICENSE)
 
 **English** · [简体中文](README.zh-CN.md) · [Agent playbook](docs/agent-playbook.md) · [Tool reference](docs/tool-reference.md) · [Mailbox protocol](docs/mailbox-protocol.md) · [Docs index](docs/README.md) · [Changelogs](CHANGELOGS.md)
 
@@ -58,6 +58,17 @@ The core rule remains: observations are read-only; ordinary movement and actions
    7. **Debug without screenshots.** nd_get_debug_state shows gates and nd_get_errors shows live error state. With the console gate enabled, nd_list_debug_commands / nd_run_debug_command run a registered DebugCommand (like spawn ["Slime",1,0]) and mark the session's leaderboard as invalid. For code, ⚠ nd_run_lua uses core.StandardLibrary.loadstring with a debug instruction budget; it is a sandbox escape. For state changes without screenshots, use nd_scenario_* (same DebugCommand gate, leaderboard invalidated), ⚠ nd_reload_mod when paused, nd_trace_events for bounded event observation, nd_list_enums/nd_get_enum for accepted enum aliases, and nd_get_event_handlers with its mod filter.
 
 After a timeout, re-read state — do not auto-resend. The [agent playbook](docs/agent-playbook.md) has the complete checklist and recovery table. Every argument, default and warning for all 79 tools is in the [tool reference](docs/tool-reference.md).
+
+## Uninstall
+
+1. **Disable the mod and quit the game.** In **Customize → Mods**, switch NecroMCP off, then exit the game completely. Do not delete the mod while a run has it loaded.
+2. **Remove the MCP server entry** from your MCP host configuration (for example DSH connector settings) and stop the host or standalone server that launches it.
+3. **Preview the on-disk cleanup, then delete.** The package provides a stdlib uninstaller entry point:
+   - installed package: `necrodancer-mcp-uninstall` (same as `python -m necrodancer_mcp.uninstall`)
+   - ephemeral uvx: `uvx --from git+https://github.com/JagYayu/necrodancer-mcp.git necrodancer-mcp-uninstall`
+
+   The default is a preview. Read the listed targets and add `--yes` to delete. It removes only two owned directories: `%LOCALAPPDATA%\NecroDancer\mods\NecroMCP` (checked by mod.json namespace/name `NecroMCP` and `scripts/main.lua`) and `%LOCALAPPDATA%\NecroDancer\NecroMCP` (the mailbox; only request.json, response.json and response.json.tmp are allowed). A directory with unexpected files is refused and nothing is deleted. `--keep-mod` or `--keep-mailbox` skips one side; only use `--force` after inspecting an unexpected directory. `--json` prints a machine-readable report; `--mods-root`, `--mailbox-dir`, or the `NECRODANCER_MODS` / `NECRODANCER_MAILBOX` environment variables override paths.
+4. **Uninstall the Python package** if you installed it persistently: `pip uninstall necrodancer-mcp`, or `uv tool uninstall necrodancer-mcp` for a uv tool install. A uvx launch uses an ephemeral environment, so there is no package to remove. The uninstaller never edits MCP host configuration, game configuration, saves, Steam files or other mods.
 
 ### Runtime permissions (read before expecting every tool)
 
@@ -122,8 +133,8 @@ system.mod.ModLoader
 
 python -m unittest discover -s tests -v
 
-- 104 standard-library unit tests cover protocol, pause-safe steps, all tool contracts and Lua module invariants.
-- Source of truth: necrodancer_mcp/ (server, mailbox, planning and tool registries) and mods/NecroMCP/scripts/necromcp/ (18 Lua modules; main.lua is 59-line boot glue, one event.tick registration).
+- 109 standard-library unit tests cover protocol, pause-safe steps, all tool contracts and Lua module invariants.
+- Source of truth: necrodancer_mcp/ (server, mailbox, planning and tool registries) and mods/NecroMCP/scripts/necromcp/ (18 Lua modules; main.lua is 66-line boot glue, one event.tick registration).
 - scripts/smoke_client.py is an independent stdio smoke client.
 - Contribution rules: see [CONTRIBUTING.md](CONTRIBUTING.md). Issues are welcome; this repository does not accept pull requests.
 
@@ -132,7 +143,7 @@ python -m unittest discover -s tests -v
 | Area | Verified | Boundary |
 |---|---|---|
 | Core bridge, pause-safe steps, view, settings, planning, inventory, bomb | Real local single-player run on Windows | One snapshot; no multiplayer/replay test |
-| Protocol errors and edge cases | 104 unit tests and source review | Some branches are source/unit-only |
+| Protocol errors and edge cases | 109 unit tests and source review | Some branches are source/unit-only |
 | API-family tools (27) | Source review, unit/contract tests, synthetic Lua fixtures | Not all live-tested |
 | Read-only diagnostics (9) | All nine called live in a paused local run; two fix rounds | Profiler empty, replay inactive; active branches source/unit-only |
 | v0.6 tools (21) | Each called live; final reload fixed runtime bugs | Rare availability branches, active profiler/replay remain source/unit-only |
