@@ -8,7 +8,7 @@ from necrodancer_mcp import v03_tools
 from necrodancer_mcp.server import _tool_definitions
 
 ROOT = Path(__file__).resolve().parents[1]
-READERS = ROOT / 'deliverable' / 'NecroMCP' / 'scripts' / 'necromcp' / 'v03_readers.lua'
+READERS = ROOT / 'mods' / 'NecroMCP' / 'scripts' / 'necromcp' / 'v03_readers.lua'
 
 V03_NAMES = [
     'nd_get_music', 'nd_get_beat', 'nd_get_time_scale', 'nd_get_autosave', 'nd_get_cutscene',
@@ -21,11 +21,11 @@ V03_NAMES = [
 
 
 class V03RegistryContract(unittest.TestCase):
-    def test_total_surface_is_51_nd_tools_with_27_v03_9_v04_and_2_v05(self):
+    def test_total_surface_is_72_nd_tools_with_27_v03_9_v04_2_v05_and_21_v06(self):
         definitions = _tool_definitions()
         names = [item['name'] for item in definitions]
-        self.assertEqual(len(names), 51)
-        self.assertEqual(len(set(names)), 51)
+        self.assertEqual(len(names), 72)
+        self.assertEqual(len(set(names)), 72)
         self.assertTrue(all(name.startswith('nd_') for name in names))
         self.assertFalse([name for name in names if name.startswith('necrodancer_')])
         self.assertEqual(set(v03_tools.NEW_TOOL_NAMES), set(V03_NAMES))

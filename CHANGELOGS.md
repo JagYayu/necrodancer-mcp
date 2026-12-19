@@ -2,6 +2,32 @@
 
 All release history lives here. Newest entries first. The root READMEs describe the current surface and deliberately contain no version badge or release pin.
 
+## v0.6.0 — 2026-12-19
+
+### Added
+
+- **21 schema/world/menu/soundtrack/Lua tools** (72 nd_* total, 40 readOnlyHint? see annotations: 18 v0.6 read-only; 3 state-changing): nd_list_entity_types, nd_get_entity_schema, nd_list_components, nd_get_component_schema, nd_list_tiles, nd_get_tile_schema, nd_get_segments, nd_list_enums, nd_get_enum, nd_list_custom_actions, nd_list_soundtracks, nd_set_character_soundtrack, nd_get_attack_flags, nd_get_descent_types, nd_query_entities, nd_get_entity, nd_get_tile_at, nd_get_errors, nd_get_event_handlers, nd_menu_action, nd_run_lua.
+- **Dynamic action ids.** nd_act accepts an integer action_id (validated against Action.Special.valueList) in addition to the 11 named tokens / legacy direction alias. See nd_list_custom_actions.
+- **Single current tool reference.** docs/tool-reference.md and docs/tool-reference.zh-CN.md replace the v0.3/v0.4/v0.5 tool-family files.
+- **Repo cleanup.** mods/NecroMCP replaces deliverable/NecroMCP; CONTRIBUTING.md (issues only, no PRs) extracted from README; maintainer-only research removed; root README has no project version pins.
+- **Warnings.** ⚠ nd_run_lua uses core.StandardLibrary.loadstring and a debug instruction budget; it is a sandbox escape and can read/modify client files. ⚠ nd_menu_action invokes real menu callbacks. nd_set_character_soundtrack is reversible (0/null clears override).
+
+### Live-evidence fixes
+
+- run_lua set a proper environment: std table, std fields via __index, and cached-first require. Args are passed as Lua varargs (...) — there is no args global.
+- Enum discovery found 0 via package.loaded. It reads ScriptLoader.loadAll upvalue loadedScripts[].exports and falls back to package.loaded: 235 enums, including unique suffix lookup (Action.Special).
+- Full get_entity took >15s (274 components). Default now returns component names only; component returns fields; include_fields:true opts into the slow full dump. After final reload default call ~0.25s.
+- get_entity_schema/get_component_schema/get_tile_schema/get_segments/query_entities/get_tile_at/event handlers/errors/run_lua/menu_action/soundtrack/set + action_id were called live at least once.
+
+### Changed
+
+- Tests: 99 standard-library unit tests. Mod Lua: main.lua is 59 lines and 15 inert modules.
+- v0.6 live checks: nd_act action_id:11 spawned BombLit and consumed Bomb; soundtrack Cadence 1→7→1; run_lua returned multiple typed results, accepted varargs, stopped a loop by budget and reported a load error.
+
+### Boundary
+
+- Some paths remain source/unit-only: active profiler records, active replay branches, uncommon availability paths. Local single-player only; no multiplayer/replay safety claim.
+
 ## v0.5.0 — 2026-12-19
 
 ### Added
@@ -9,12 +35,12 @@ All release history lives here. Newest entries first. The root READMEs describe 
 - **Visible-view controls.** `nd_get_view` accepts optional `radius` (integer 1–8; default 4) and `include` (a non-empty, duplicate-free subset of `tiles`, `entities` and `resources`). Validation and the exploration ledger still use the full snapshot; projection happens only in the reply. This keeps large reads smaller when an agent only needs entity or tile data.
 - **Normal-action tokens for `nd_act`.** `action` accepts `up`, `down`, `left`, `right`, `wait`, `bomb`, `item_1`, `item_2`, `spell_1`, `spell_2` or `throw`. They map to the corresponding directions and `Action.Special` entries and still go through `gameInput.add`. The old `direction` field remains as a four-direction alias.
 - **Gated DebugCommand tools.** `nd_list_debug_commands` lists the built-in `necro.debug.DebugCommands.commands` registry (names, and safe parameter hints when available). `nd_run_debug_command` runs one registered command by `name` with an optional `args` array (0–16 values) after the same `DebugEval.isEnabled()` gate as the in-game Lua console. It mirrors the console's session-level `debugConsole.used` leaderboard disqualification and reports a bounded scalar result preview. It is not a general Lua evaluator.
-- Bilingual `docs/v05-tool-families.md` and `docs/v05-tool-families.zh-CN.md` describe the changed surface, gates, results and safety boundaries.
+- Bilingual `docs/tool-reference.md` and `docs/tool-reference.zh-CN.md` describe the changed surface, gates, results and safety boundaries.
 
 ### Changed
 
 - The MCP tool surface is **51 tools**: 13 core, 27 API-family, 9 read-only diagnostics and 2 DebugCommand tools. All keep the `nd_` prefix.
-- `deliverable/NecroMCP/scripts/necromcp/v05_debug.lua` adds the debug handlers as an inert module; `main.lua` is a 42-line boot glue and still has exactly one `event.tick` registration. `readers.lua`, `actions.lua`, `requests.lua` and `server.py` handle the new view and action contracts.
+- `mods/NecroMCP/scripts/necromcp/v05_debug.lua` adds the debug handlers as an inert module; `main.lua` is a 42-line boot glue and still has exactly one `event.tick` registration. `readers.lua`, `actions.lua`, `requests.lua` and `server.py` handle the new view and action contracts.
 - Unit tests rise from 87 to 91 (new `tests/test_phase25_v05_contract.py` plus updated action/view expectations).
 
 ### Fixed

@@ -21,10 +21,11 @@ class FakeMailbox:
 
 
 class ServerToolTests(unittest.TestCase):
-    def test_tool_list_has_the_13_core_27_v03_9_v04_and_2_v05_tools(self):
+    def test_tool_list_has_the_13_core_27_v03_9_v04_2_v05_and_21_v06_tools(self):
         from necrodancer_mcp.v03_tools import NEW_TOOL_NAMES
         from necrodancer_mcp.v04_tools import NEW_TOOL_NAMES as V04_NEW_TOOL_NAMES
         from necrodancer_mcp.v05_tools import NEW_TOOL_NAMES as V05_NEW_TOOL_NAMES
+        from necrodancer_mcp.v06_tools import NEW_TOOL_NAMES as V06_NEW_TOOL_NAMES
         definitions = _tool_definitions()
         names = [d["name"] for d in definitions]
         self.assertEqual(names, [
@@ -33,16 +34,16 @@ class ServerToolTests(unittest.TestCase):
             "nd_run_steps", "nd_get_settings", "nd_set_setting",
             "nd_plan_path", "nd_move_to", "nd_get_inventory",
             "nd_get_known_map",
-        ] + list(NEW_TOOL_NAMES) + list(V04_NEW_TOOL_NAMES) + list(V05_NEW_TOOL_NAMES))
-        self.assertEqual(len(definitions), 51)
+        ] + list(NEW_TOOL_NAMES) + list(V04_NEW_TOOL_NAMES) + list(V05_NEW_TOOL_NAMES) + list(V06_NEW_TOOL_NAMES))
+        self.assertEqual(len(definitions), 72)
         for definition in definitions[13:]:
             self.assertIs(definition["inputSchema"]["additionalProperties"], False)
-            self.assertEqual(definition["annotations"]["readOnlyHint"], definition["name"] not in {"nd_skip_cutscene", "nd_set_local_coop_count", "nd_run_debug_command"})
+            self.assertEqual(definition["annotations"]["readOnlyHint"], definition["name"] not in {"nd_skip_cutscene", "nd_set_local_coop_count", "nd_run_debug_command", "nd_set_character_soundtrack", "nd_menu_action", "nd_run_lua"})
             self.assertFalse(definition["annotations"]["openWorldHint"])
         act = definitions[1]
         self.assertEqual(act["inputSchema"]["properties"]["action"]["enum"], list(ACT_TOKENS))
         self.assertEqual(act["inputSchema"]["properties"]["direction"]["enum"], ["up", "down", "left", "right"])
-        self.assertEqual(act["inputSchema"]["anyOf"], [{"required": ["action"]}, {"required": ["direction"]}])
+        self.assertEqual(act["inputSchema"]["anyOf"], [{"required": ["action"]}, {"required": ["direction"]}, {"required": ["action_id"]}])
         self.assertIs(act["inputSchema"]["additionalProperties"], False)
         self.assertFalse(act["annotations"]["readOnlyHint"])
         for control in definitions[2:4]:

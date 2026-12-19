@@ -18,6 +18,23 @@ local diagnosticHandlers = {}
 for name, handler in pairs(v03.handlers) do diagnosticHandlers[name] = handler end
 for name, handler in pairs(v04.handlers) do diagnosticHandlers[name] = handler end
 for name, handler in pairs(v05.handlers) do diagnosticHandlers[name] = handler end
+local v06schema = require("NecroMCP.necromcp.v06_schema").new(ctx)
+local v06world = require("NecroMCP.necromcp.v06_world").new(ctx, readers)
+local v06menu = require("NecroMCP.necromcp.v06_menu").new(ctx)
+local v06script = require("NecroMCP.necromcp.v06_script").new(ctx)
+local function addV06(handlers)
+	for name, handler in pairs(handlers) do
+		diagnosticHandlers[name] = function(id, params)
+			local result, code, message = handler(params or {})
+			if result ~= nil then return result end
+			return nil, code or "internal_error", message or "handler returned no result"
+		end
+	end
+end
+addV06(v06schema.handlers)
+addV06(v06world.handlers)
+addV06(v06menu.handlers)
+addV06(v06script.handlers)
 local settings = require("NecroMCP.necromcp.settings").new(ctx, protocol, readers)
 local actions = require("NecroMCP.necromcp.actions").new(ctx, protocol)
 local state = {

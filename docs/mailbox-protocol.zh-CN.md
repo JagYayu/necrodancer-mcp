@@ -165,10 +165,10 @@ Lua 使用 `print`，并以前缀 `[NECROMCP]` 记录生命周期事件（启动
 
 ## 实现说明 — 实现后验证（2026-12-18）
 
-**状态：** 本版本 1 文档在实现前冻结，随后在 Crypt of the NecroDancer v4.2.1-b5713 / Synchrony 4.2.1 的本地单人局中实现并实际运行。详细原始证据见 research/phase3-vertical-slice/evidence.md。
+**状态：** 本版本 1 文档在实现前冻结，随后在 Crypt of the NecroDancer v4.2.1-b5713 / Synchrony 4.2.1 的本地单人局中实现并实际运行。详细原始证据见 historical validation record. md。
 
 - 宿主侧：necrodancer_mcp/mailbox.py 通过 request.json.tmp + Python os.replace 发布一个请求，只等待匹配的 id 和 protocol_version 1，并实现上述超时与陈旧文件规则。necrodancer_mcp/server.py 是一个换行分隔的 JSON-RPC MCP 服务器。在第 3 阶段里程碑，它恰好暴露两个工具；在第 5 阶段里程碑，它恰好暴露五个工具（get_state、act、pause、resume、step）。最终的第 7 阶段接口面是下面第 7 阶段增补列出的 14 个工具；这里较早阶段的计数属于历史记录。
-- 桥侧：deliverable/NecroMCP/scripts/main.lua 以 NecroMCP 为前缀、USER_DATA_TRANSIENT=7、readOnly=false 启动 Storage。它在 event.tick 上以 order=config 和顶层处理器轮询，校验信封，并通过 response.json.tmp + Storage.move，为每个发生变化的请求恰好写入一个响应。它不使用游戏日志作为传输通道。
+- 桥侧：mods/NecroMCP/scripts/main.lua 以 NecroMCP 为前缀、USER_DATA_TRANSIENT=7、readOnly=false 启动 Storage。它在 event.tick 上以 order=config 和顶层处理器轮询，校验信封，并通过 response.json.tmp + Storage.move，为每个发生变化的请求恰好写入一个响应。它不使用游戏日志作为传输通道。
 - 局外的 get_state：观察到的结果恰好是 {"in_run":false}。菜单/大厅中的读取是成功调用，不是错误。
 - 本地单人局中的 get_state：观察到必需字段集合 in_run, player_id, entity_id, entity_name, hp, max_hp, x, y, level_number, floor, zone, current_turn_id。JSON 对象键的顺序无关紧要。首个局内结果（当时 act 尚未存在）出现在 11:21:36Z，角色 Cadence，hp 6，max_hp 6，x 0，y 0，level 1，floor 1，zone 1，current_turn_id 282。
 - 只有在读取路径通过且桥/服务器重新加载后，才加入 act。暂停菜单打开时，结果为 {"accepted":false,"reason":"input_blocked"}（未调用 Input.add）。direction "diagonal" 从未到达邮箱：MCP 服务器返回 isError 结果，其文本以 invalid_direction: 开头。在已加载本地单人局且菜单关闭时，direction "up" 返回 {"accepted":true}；下一次 get_state 返回 x=0,y=-1,hp=6,current_turn_id=861。坐标差为向上一个格子。来源：Action.Direction.UP=3 给出的 getMovementOffset 为 dy=-1,dx=0（Action.lua:101-109）。未加载对局时，一次有效的 act 返回工具错误（not_in_run），且没有崩溃。
@@ -181,7 +181,7 @@ Lua 使用 `print`，并以前缀 `[NECROMCP]` 记录生命周期事件（启动
 
 ## 第 5 阶段实现与验收说明（2026-12-18）
 
-**状态：** 上述增量第 5 阶段方法已在游戏 v4.2.1-b5713 的真实本地单人暂停安全单步验收中通过。这仍是邮箱协议版本 1。证据：research/phase5-pause-safe-step/evidence.md。
+**状态：** 上述增量第 5 阶段方法已在游戏 v4.2.1-b5713 的真实本地单人暂停安全单步验收中通过。这仍是邮箱协议版本 1。证据：historical validation record. md。
 
 - 接口面：在第 5 阶段验收里程碑，恰好有五个 MCP 工具（旧的 get_state/act 加上 pause/resume/step）；现有的 get_state/act 请求与结果结构未变。最终的第 7 阶段列表是 14 个工具（见下文）。`pause` 幂等地返回 {"paused":true}；`resume` 返回 {"paused":false}；`step` 等待节拍窗口并在返回 {"accepted":true,"paused":true} 前稳定暂停。它绝不会在观察到重新暂停之前返回。
 - 实现：tick 轮询器中的一个多 tick 控制对象记住请求 id 和阶段，用 `timer.getGlobalTime()` 对照其内部 0.70 秒预算等待，并且只通过文档化的 API 读取状态。状态变更仅通过正常的 `stateControl.pause(0)`、`stateControl.unpause(0)`，以及在两个输入门都畅通后的一次 `gameInput.add(direction, playerID)` 发生。它不赋值位置/生命/敌人/回合状态，也不暴露任意动作 id、Lua、路径或参数。
@@ -220,7 +220,7 @@ Lua 使用 `print`，并以前缀 `[NECROMCP]` 记录生命周期事件（启动
 - 第 6 阶段最初只允许 name:"music_volume" 可写。**当前第 7 阶段规则：** name 恰好是 music_volume、sound_volume（value 为 [0,1] 上按 0.05 网格取值的有限 JSON 数字；布尔值会被拒绝）或 vsync（value 必须是 JSON 布尔值）之一。framerate_limit 保持只读。其他名称/字段/类型/范围会在写入邮箱之前返回 invalid_params。桥验证 settingsStorage.isValid/getType/getScope USER，通过 settingsStorage.get 读取先前值，调用 settingsStorage.set(key,value,settings.Layer.LOCAL)，读回，调用 settingsStorage.saveToFile()（正常游戏设置持久化），再次读回。没有直接编辑文件，没有任意 key/路径，也不涉及游戏玩法或实时局内状态的设置。成功：{name,key,previous:<readback>,value:<readback>,saved:true}。它供调用方成对执行写入/读取/恢复；不改变位置、HP、敌人或回合状态。如果读回/持久化失败，它会尝试恢复先前值并返回 internal_error。
 
 ### 第 6 阶段验证说明（已完成）
- - **真实游戏验证于 2026-12-18 完成（本地单人，v4.2.1-b5713）。** 证据索引：research/phase6-view-settings-sequence/evidence.md。下文所有新调用都经过 DSH 托管的九工具连接器；冒烟测试使用独立的 stdio 客户端。
+ - **真实游戏验证于 2026-12-18 完成（本地单人，v4.2.1-b5713）。** 证据索引：historical validation record. md。下文所有新调用都经过 DSH 托管的九工具连接器；冒烟测试使用独立的 stdio 客户端。
  - get_view：在 x0,y0,turn282 暂停时，给出 12 个状态字段加 81 个格子（unknown 28 个、wall_or_obstacle 23 个、floor 30 个）、7 个附近可见条目，以及三个截断标志全为 false。间隔数秒后重复读取，结果相同。玩家周围从 floor 到 unknown 的布局在四个相邻方向上都与截图一致（四个方向全部为 floor）。实际执行路线的移动与预测坐标一致。五动作序列之后，x2,y0 的 get_view 展示了旋转后的局部地图和新坐标；在访问过的位置上，半径 4 内没有出现 out_of_bounds 格（tile.isInBounds 分支未在实机中触发）。在局外，它恰好返回 {in_run:false}。
  - wait：从暂停的 x2,y0,turn407 执行 DSH 托管的 step {direction:"wait"} 返回 {accepted:true,paused:true}；下一个状态为 x2,y0,turn423（hp/ids/level 相同），6 秒后仍为 turn423。日志显示 input_accepted scheduled_turn=422，随后 turn_observed turn=423，然后重新暂停。五动作序列也在索引 2 处包含 wait 及其已接受记录；最终的预测 x2,y0 相符。桥没有赋值任何回合字段。
  - run_steps：调用前根据 get_view 预测的路径为 up,wait,right,right,down，从 (0,0) → (0,-1) → wait → (1,-1) → (2,-1) → (2,0)。DSH 调用返回 requested=5、attempted=5、completed=5、stopped=false 和五条已接受记录，用时 2314 ms，final_state 为 x2,y0,Cadence,hp6,max_hp6,turn361。下一次 get_view 与截图一致。空数组、>16、无效 token 和额外字段的请求在本地以 invalid_actions/invalid_arguments 拒绝，没有邮箱条目或状态变化。遇到首个拒绝/错误就停止的信封已在复用的 step 状态机中实现，并由服务器结构/契约测试覆盖；成功运行中没有发生实机拒绝来触发它（超时后重新读取，绝不重发）。
@@ -231,7 +231,7 @@ Lua 使用 `print`，并以前缀 `[NECROMCP]` 记录生命周期事件（启动
 
 ## 第 7 阶段增补 — 引导动作、背包、具名炸弹、已知地图（协议 v1 增量）
 
-**状态：** 已于 2026-12-18 在真实本地单人对局中实现并验证。这仍是协议版本 1。现有方法/结果保持其结构。外部 MCP 服务器现在暴露 14 个工具：nd_get_state、nd_act、nd_pause、nd_resume、nd_step、nd_get_view、nd_run_steps、nd_get_settings、nd_set_setting、nd_plan_path、nd_move_to、nd_get_inventory、nd_use_bomb、nd_get_known_map。证据：research/phase7-guided-actions/evidence.md。7G 可行性：research/phase7-lobby-start-feasibility.md。
+**状态：** 已于 2026-12-18 在真实本地单人对局中实现并验证。这仍是协议版本 1。现有方法/结果保持其结构。外部 MCP 服务器现在暴露 14 个工具：nd_get_state、nd_act、nd_pause、nd_resume、nd_step、nd_get_view、nd_run_steps、nd_get_settings、nd_set_setting、nd_plan_path、nd_move_to、nd_get_inventory、nd_use_bomb、nd_get_known_map。证据：historical validation record. md。7G 可行性：historical validation record. md。
 
 ### plan_path（服务器本地；params 恰好为 {x, y}）；MCP 工具 nd_plan_path
 - 处理一份新的 get_view 快照；不使用账本。局外时返回 in_run:false, reachable:false, reason:'not_in_run', path:[], directions:[], steps:0（正常结果，不崩溃）。x/y 必须是 JSON 整数；否则在本地返回 invalid_target。缺失/额外字段为 invalid_arguments；拒绝时不发送输入。
@@ -280,7 +280,7 @@ Lua 使用 `print`，并以前缀 `[NECROMCP]` 记录生命周期事件（启动
 | Mod / DLC / 关卡 | list_mods, get_mod, get_content_availability, get_level_info, get_level_plan |
 | 对局总结 | get_run_summary |
 
-所有参数的默认值、范围与上限在 necrodancer_mcp/v03_tools.py；带每个工具返回与限制的说明见 docs/v03-tool-families.zh-CN.md。每个新工具都是 additionalProperties:false。错误类型、额外键和越界整数在本地以 invalid_arguments 失败，不发出邮箱请求。成功时仍是同样的 success 信封，result 是 JSON 对象；可选缺失值可省略或为 null。缺少游戏模块报 api_unavailable；摘要/可用性检查无数据时，handler 返回文档写明的 available:false，不编造字段。结果一般不引入上述以外的线级错误码。
+所有参数的默认值、范围与上限在 necrodancer_mcp/v03_tools.py；带每个工具返回与限制的说明见 docs/tool-reference.zh-CN.md。每个新工具都是 additionalProperties:false。错误类型、额外键和越界整数在本地以 invalid_arguments 失败，不发出邮箱请求。成功时仍是同样的 success 信封，result 是 JSON 对象；可选缺失值可省略或为 null。缺少游戏模块报 api_unavailable；摘要/可用性检查无数据时，handler 返回文档写明的 available:false，不编造字段。结果一般不引入上述以外的线级错误码。
 
 ### 有护栏控制：skip_cutscene（MCP 工具 nd_skip_cutscene；params {}）
 
@@ -298,7 +298,7 @@ Lua 使用 `print`，并以前缀 `[NECROMCP]` 记录生命周期事件（启动
 
 ### 证据边界
 
-- 83 个 Python 标准库测试通过（原 68 个 + v0.3.0 契约/模块测试），全部 10 个 Lua 文件通过 Lua 5.1 语法编译。合成 fixture 触达全部 27 个 handler，并跑过两条护栏路径。本轮没有这 27 个工具的真实游戏、菜单、聊天、网络/平台存档或控制效果观察。请把数据当作源码审阅过的 API 快照，不是实机确认结果。细节见 docs/v03-tool-families.zh-CN.md。
+- 83 个 Python 标准库测试通过（原 68 个 + v0.3.0 契约/模块测试），全部 10 个 Lua 文件通过 Lua 5.1 语法编译。合成 fixture 触达全部 27 个 handler，并跑过两条护栏路径。本轮没有这 27 个工具的真实游戏、菜单、聊天、网络/平台存档或控制效果观察。请把数据当作源码审阅过的 API 快照，不是实机确认结果。细节见 docs/tool-reference.zh-CN.md。
 
 ## 第 24 阶段增补 — v0.4.0 只读诊断（协议 v1 增量）
 
@@ -314,7 +314,7 @@ Lua 使用 `print`，并以前缀 `[NECROMCP]` 记录生命周期事件（启动
 
 - 九个 handler 全部 getter-only。它们不执行 debug 命令或 Lua、不打开/关闭控制台、不切换 overlay、不启停/清空 profiler、不改变窗口焦点、不注入输入、不请求 rollback/resync、不加载 replay，也不修改日志。
 - 源 getter 为 nil 或不可用时，可选字段会省略。两次调用之间的快照会变化。标志不是调用 mutator 的许可：没有新增 setter 或命令端点。
-- 有界输出：get_profiler 返回日志最后 limit 条、全日志的 sample_count/number_count/log_count 与 truncated；read_log_tail 在内部读完整日志后返回 line_count/returned/truncated/clipped 与 lines [{number,text(≤500 字符),clipped}]。逐字段说明、上限与证据见 [v0.4.0 只读诊断](v04-tool-families.zh-CN.md)。
+- 有界输出：get_profiler 返回日志最后 limit 条、全日志的 sample_count/number_count/log_count 与 truncated；read_log_tail 在内部读完整日志后返回 line_count/returned/truncated/clipped 与 lines [{number,text(≤500 字符),clipped}]。逐字段说明、上限与证据见 [v0.4.0 只读诊断](tool-reference.zh-CN.md)。
 
 ### 由实机证据修正的形状
 
@@ -324,7 +324,7 @@ Lua 使用 `print`，并以前缀 `[NECROMCP]` 记录生命周期事件（启动
 
 ### 证据边界
 
-修正后九个方法在暂停的本地运行中全部返回成功。get_profiler 是在性能记录关闭时观测的（log_count:0）；get_replay_state 只在未激活时观测。激活 profiler 记录、激活 replay 分支与不常见可用性路径仍只有源码/单元测试证据。没有新增状态修改接口。完整结果与事实来源见 [v0.4.0 只读诊断](v04-tool-families.zh-CN.md)。
+修正后九个方法在暂停的本地运行中全部返回成功。get_profiler 是在性能记录关闭时观测的（log_count:0）；get_replay_state 只在未激活时观测。激活 profiler 记录、激活 replay 分支与不常见可用性路径仍只有源码/单元测试证据。没有新增状态修改接口。完整结果与事实来源见 [v0.4.0 只读诊断](tool-reference.zh-CN.md)。
 
 ## 第 25 阶段增补 — 视图半径、具名动作与 DebugCommand（协议 v1 增量）
 
@@ -349,4 +349,4 @@ Lua 使用 `print`，并以前缀 `[NECROMCP]` 记录生命周期事件（启动
 
 ### 证据边界
 
-91 个 Python 标准库测试通过（含新 view/action 与 v0.5 契约）。Lua 模块通过 Lua 5.1 语法解析。细节见 [视图、动作与 DebugCommand 参考](v05-tool-families.zh-CN.md) 与 [CHANGELOGS.zh-CN.md](../CHANGELOGS.zh-CN.md)。API 家族工具仍只有源码/单元测试证据；九个诊断的证据边界见第 24 阶段，未改变。
+91 个 Python 标准库测试通过（含新 view/action 与 v0.5 契约）。Lua 模块通过 Lua 5.1 语法解析。细节见 [视图、动作与 DebugCommand 参考](tool-reference.zh-CN.md) 与 [CHANGELOGS.zh-CN.md](../CHANGELOGS.zh-CN.md)。API 家族工具仍只有源码/单元测试证据；九个诊断的证据边界见第 24 阶段，未改变。

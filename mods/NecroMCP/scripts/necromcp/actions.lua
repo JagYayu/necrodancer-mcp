@@ -42,10 +42,26 @@ function M.new(ctx, protocol)
 		throw = SPECIAL_ACTIONS.throw,
 	}
 
-	local function performAct(actionName)
-		local actionID = ACT_TOKENS[actionName]
-		if actionID == nil then
-			return nil, "invalid_params", "action must be exactly one of: up, down, left, right, wait, bomb, item_1, item_2, spell_1, spell_2, throw"
+	local function performAct(actionName, explicitActionID)
+		local actionID
+		if actionName ~= nil then
+			actionID = ACT_TOKENS[actionName]
+			if actionID == nil then
+				return nil, "invalid_params", "action must be exactly one of: up, down, left, right, wait, bomb, item_1, item_2, spell_1, spell_2, throw"
+			end
+		else
+			actionID = explicitActionID
+			if type(actionID) ~= "number" or actionID ~= math.floor(actionID) then
+				return nil, "invalid_params", "action_id must be an integer from nd_list_custom_actions"
+			end
+			local registered = action.Special.valueList or {}
+			local found = false
+			for i = 1, #registered do
+				if registered[i] == actionID then found = true; break end
+			end
+			if not found then
+				return nil, "invalid_params", "action_id is not a registered Action.Special value"
+			end
 		end
 		if not gameState.isInGame() or gameState.isInLobby() then
 			return nil, "not_in_run", "act requires a loaded local run"

@@ -2,7 +2,7 @@
 
 **简体中文** · [English](agent-playbook.md) · [README](../README.md) · [邮箱协议](mailbox-protocol.zh-CN.md)
 
-这是给使用已交付 README 和协议的 agent 的简短操作清单。先读 [README](../README.zh-CN.md) 了解安装、白名单前提与 51 个工具的参考（13 核心 + 27 个 API 家族工具 + 9 个只读诊断 + 2 个 DebugCommand 工具）。参数细节见 [API 家族工具](v03-tool-families.zh-CN.md)、[只读诊断](v04-tool-families.zh-CN.md) 与 [视图、动作及 DebugCommand 参考](v05-tool-families.zh-CN.md)；下面只是短规则。
+这是给使用已交付 README 和协议的 agent 的简短操作清单。先读 [README](../README.zh-CN.md) 了解安装、白名单前提与 72 个工具的参考（13 核心 + 27 个 API 家族工具 + 9 个只读诊断 + 2 个 DebugCommand 工具 + 21 个 schema/世界/菜单/原声带/Lua 工具）。参数细节见 [API 家族工具](tool-reference.zh-CN.md)、[只读诊断](tool-reference.zh-CN.md) 与 [视图、动作及 DebugCommand 参考](tool-reference.zh-CN.md)；下面只是短规则。
 
 ## 边界
 
@@ -30,7 +30,7 @@
 - **nd_skip_cutscene {}** 是有护栏的控制，不是通用 skip。只有本地单人在运行、有活跃且未结束的过场且没有回放正在播放时才能成功。成功只返回 {requested:true}；轮询 nd_get_cutscene。错误为 not_local_single_player / no_active_cutscene。不接受场景参数。
 - **nd_set_local_coop_count {count:1..4}** 是仅大厅的有护栏请求。拒绝在线、重复窗口、局内与 busy（not_local_single_player / not_in_lobby / busy）。数量已等于 before 时返回 already_at_count:true，否则是异步的：轮询 nd_get_session，不要重发或宣称 applied。
 - 有界列表默认 20，并在支持处报告 truncated：get_chat 1–50、get_blocklist 1–200、list_replays 1–50、list_dungeons 1–50、get_menu 1–20、list_mods 1–50。使用默认值/limit 参数；不要用超过 schema 上限的 max 重试。
-- 只读不保证数据存在：availability:false、failure、unavailable API 或 null 字段都代表不可用，不要补造。工具面没有发聊天、编辑屏蔽名单、提交榜分、加载回放、切换语言、激活菜单或加载 Mod 的操作。
+- 只读不保证数据存在：availability:false、failure、unavailable API 或 null 字段都代表不可用，不要补造。工具面没有发聊天、编辑屏蔽名单、提交榜分、加载回放、切换语言或加载 Mod 的操作。菜单控制单独受限：nd_menu_action 只操作当前菜单的真实条目；见工具参考。
 ## 只读诊断 — 短规则
 
 - 九个工具全部只读：nd_get_debug_state、nd_get_performance、nd_get_profiler、nd_get_state_control、nd_get_window_state、nd_get_input_state、nd_get_sync_state、nd_get_replay_state、nd_read_log_tail。它们不打开控制台、不执行 Lua、不切换 overlay、不启停 profiler、不注入输入、不改变 sync/replay 状态。
@@ -43,7 +43,7 @@
 ## DebugCommand 工具 — 短规则
 
 - nd_list_debug_commands 是 necro.debug.DebugCommands.commands 的只读目录（名称，加上可用的参数提示）。它不执行。nd_run_debug_command 是**会改变状态**的工具，不是只读诊断。
-- 二者都检查与 Shift+F4 Lua 控制台相同的 necro.debug.DebugEval.isEnabled() 门控。若为 false，nd_run_debug_command 返回 debug_console_disabled；不要绕过。控制台启用时它可以把参数传给任意已注册命令：spawn、level、char、timeScale 等。只接受合法命令名（字母/数字/下划线，最多 96 字符）和 JSON args 数组（0–16 个值）。不求值任意 Lua。
+- 二者都检查与 Shift+F4 Lua 控制台相同的 necro.debug.DebugEval.isEnabled() 门控。若为 false，nd_run_debug_command 返回 debug_console_disabled；不要绕过。控制台启用时它可以把参数传给任意已注册命令：spawn、level、char、timeScale 等。只接受合法命令名（字母/数字/下划线，最多 96 字符）和 JSON args 数组（0–16 个值）。此外还有 nd_run_lua：独立的 ⚠ 沙箱逃逸工具，用 StandardLibrary.loadstring 加指令预算，不是安全求值器。参数是 varargs，不要用它做无权限保障的事。
 - 执行前先读状态并选择最窄的命令。成功只说明命令没有抛错；不代表玩法安全。执行后重读 nd_get_state / nd_get_view / nd_get_inventory，相关时读 nd_read_log_tail。
 - 它镜像控制台：本次会话的排行榜失效（leaderboard_disabled:true），不改变持久设置。绝不用于多人、刷榜声明或替代普通玩家输入。未知命令返回 unknown_command；其他失败 debug_command_failed；API 缺失 api_unavailable；参数非法 invalid_params。
 
@@ -63,8 +63,8 @@
 - 在对局中：用 `nd_pause {}` 暂停。游戏正常菜单离局：暂停菜单选中「继续游戏」时按 Down 六次，Enter「退出至大厅」，然后 Enter 确认「是」。确认 get_state 返回 `{"in_run":false}`。
 - 恢复已改动的设置并读回；除非用户明确另选，本机的最终已知状态是 music_volume 0、sound_volume 0.4、framerate_limit 120、vsync false。
 - 让旧的 NecroStorageProbe 保持禁用；不要删证据。只在没有在途请求时用 stdin EOF/Ctrl+C 结束你自己的独立服务器。请求挂起时不要删 request.json。
-- 不要动白名单/配置；Storage 权限是用户前提。只报告观察到的结果，并明确标记未验证分支：out_of_bounds、stopped:true 的 run_steps 拒绝，以及 >8 步的上限拒绝，只有单元/源码测试覆盖。27 个 API 家族工具只有源码审阅与合成 fixture 测试，未实机测试。9 个诊断方法在两轮修正后于暂停本地对局全部实机调用；profiler 为空（记录关闭）、replay 未激活，因此这些更深分支仍只有源码/单元证据。当前 view/action/DebugCommand 的实机证据记录在 [v05 参考](v05-tool-families.zh-CN.md) 与维护者 research 记录中。
+- 不要动白名单/配置；Storage 权限是用户前提。只报告观察到的结果，并明确标记未验证分支：out_of_bounds、stopped:true 的 run_steps 拒绝，以及 >8 步的上限拒绝，只有单元/源码测试覆盖。27 个 API 家族工具只有源码审阅与合成 fixture 测试，未实机测试。9 个诊断方法在两轮修正后于暂停本地对局全部实机调用；profiler 为空（记录关闭）、replay 未激活，因此这些更深分支仍只有源码/单元证据。当前 view/action/DebugCommand 的实机证据记录在 [v05 参考](tool-reference.zh-CN.md) 与维护者 research 记录中。
 
 ---
 
-下一步：[邮箱协议](mailbox-protocol.zh-CN.md) · [API 家族工具](v03-tool-families.zh-CN.md) · [只读诊断](v04-tool-families.zh-CN.md) · [视图/动作/DebugCommand](v05-tool-families.zh-CN.md) · [README](../README.zh-CN.md) · [English](agent-playbook.md)
+下一步：[邮箱协议](mailbox-protocol.zh-CN.md) · [API 家族工具](tool-reference.zh-CN.md) · [只读诊断](tool-reference.zh-CN.md) · [视图/动作/DebugCommand](tool-reference.zh-CN.md) · [README](../README.zh-CN.md) · [English](agent-playbook.md)

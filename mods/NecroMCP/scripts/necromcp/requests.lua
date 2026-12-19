@@ -155,16 +155,24 @@ function M.new(ctx, protocol, readers, settings, actions, control, extraHandlers
 		end
 
 		if req.method == "act" then
-			for key in pairs(req.params) do
-				if key ~= "direction" then
-					return respondError(id, "invalid_params", "act params accepts only direction"), id, "act", "invalid_params"
+			local p = req.params
+			for key in pairs(p) do
+				if key ~= "direction" and key ~= "action_id" then
+					return respondError(id, "invalid_params", "act params accepts only direction or action_id"), id, "act", "invalid_params"
 				end
 			end
-			local actionName = req.params.direction
-			if type(actionName) ~= "string" or ACT_TOKENS[actionName] == nil then
-				return respondError(id, "invalid_params", "direction must be exactly one of: up, down, left, right, wait, bomb, item_1, item_2, spell_1, spell_2, throw"), id, "act", "invalid_params"
+			local actionName, actionID = p.direction, p.action_id
+			if (actionName == nil) == (actionID == nil) then
+				return respondError(id, "invalid_params", "act requires exactly one of direction (named token) or action_id (integer)"), id, "act", "invalid_params"
 			end
-			local okAct, result, code, message = pcall(performAct, actionName)
+			if actionName ~= nil then
+				if type(actionName) ~= "string" or ACT_TOKENS[actionName] == nil then
+					return respondError(id, "invalid_params", "direction must be exactly one of: up, down, left, right, wait, bomb, item_1, item_2, spell_1, spell_2, throw"), id, "act", "invalid_params"
+				end
+			elseif type(actionID) ~= "number" or actionID ~= math.floor(actionID) then
+				return respondError(id, "invalid_params", "action_id must be an integer from nd_list_custom_actions"), id, "act", "invalid_params"
+			end
+			local okAct, result, code, message = pcall(performAct, actionName, actionID)
 			if not okAct then
 				return respondError(id, "internal_error", "act failed: " .. oneLine(result, 300)), id, "act", "internal_error"
 			end

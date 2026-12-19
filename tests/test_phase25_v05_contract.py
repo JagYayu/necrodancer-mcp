@@ -24,15 +24,16 @@ class V05ViewAndDebugCommandContract(unittest.TestCase):
     def test_v05_surface_and_annotations(self):
         definitions = _tool_definitions()
         names = [d["name"] for d in definitions]
-        self.assertEqual(len(names), 51)
+        self.assertEqual(len(names), 72)
         self.assertNotIn("nd_use_bomb", names)
         self.assertEqual(tuple(v05_tools.NEW_TOOL_NAMES), tuple(V05_NAMES))
-        self.assertEqual(names[-2:], V05_NAMES)
-        self.assertTrue(definitions[-2]["annotations"]["readOnlyHint"])
-        self.assertFalse(definitions[-1]["annotations"]["readOnlyHint"])
-        self.assertTrue(definitions[-1]["annotations"]["destructiveHint"])
-        self.assertEqual(definitions[-1]["inputSchema"]["properties"]["name"]["type"], "string")
-        self.assertEqual(definitions[-1]["inputSchema"]["properties"]["args"]["maxItems"], 16)
+        start = names.index(V05_NAMES[0])
+        self.assertEqual(names[start:start + 2], V05_NAMES)
+        self.assertTrue(definitions[start]["annotations"]["readOnlyHint"])
+        self.assertFalse(definitions[start + 1]["annotations"]["readOnlyHint"])
+        self.assertTrue(definitions[start + 1]["annotations"]["destructiveHint"])
+        self.assertEqual(definitions[start + 1]["inputSchema"]["properties"]["name"]["type"], "string")
+        self.assertEqual(definitions[start + 1]["inputSchema"]["properties"]["args"]["maxItems"], 16)
 
     def test_nd_act_action_tokens_and_legacy_direction_alias(self):
         self.assertIn("item_1", ACT_TOKENS)
@@ -88,7 +89,7 @@ class V05ViewAndDebugCommandContract(unittest.TestCase):
         box = FakeMailbox({"command_count": 1, "commands": [{"name": "spawn"}]})
         result = McpStdioServer(box)._call_get_view({}) if False else v05_tools.call_v05_tool(McpStdioServer(box), "nd_list_debug_commands", {})
         self.assertFalse(result.get("isError", False)); self.assertEqual(box.calls, [("list_debug_commands", {})])
-        source = (__import__("pathlib").Path(__file__).resolve().parents[1] / "deliverable" / "NecroMCP" / "scripts" / "necromcp" / "v05_debug.lua").read_text(encoding="utf-8")
+        source = (__import__("pathlib").Path(__file__).resolve().parents[1] / "mods" / "NecroMCP" / "scripts" / "necromcp" / "v05_debug.lua").read_text(encoding="utf-8")
         self.assertNotIn("event.tick.add", source)
         self.assertIn("necro.debug.DebugCommands", source)
         self.assertIn("debugEval.isEnabled", source)

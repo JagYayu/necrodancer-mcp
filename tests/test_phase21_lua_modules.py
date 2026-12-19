@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ROOT / 'deliverable' / 'NecroMCP' / 'scripts'
+SCRIPTS = ROOT / 'mods' / 'NecroMCP' / 'scripts'
 MAIN = SCRIPTS / 'main.lua'
 
 CORE_FACTORY_MODULES = (

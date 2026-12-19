@@ -8,10 +8,11 @@ from necrodancer_mcp import v04_tools
 from necrodancer_mcp.server import _tool_definitions
 from necrodancer_mcp.v03_tools import NEW_TOOL_NAMES as V03_NAMES
 from necrodancer_mcp.v05_tools import NEW_TOOL_NAMES as V05_NAMES
+from necrodancer_mcp.v06_tools import NEW_TOOL_NAMES as V06_NAMES
 
 ROOT = Path(__file__).resolve().parents[1]
-READERS = ROOT / 'deliverable' / 'NecroMCP' / 'scripts' / 'necromcp' / 'v04_readers.lua'
-MAIN = ROOT / 'deliverable' / 'NecroMCP' / 'scripts' / 'main.lua'
+READERS = ROOT / 'mods' / 'NecroMCP' / 'scripts' / 'necromcp' / 'v04_readers.lua'
+MAIN = ROOT / 'mods' / 'NecroMCP' / 'scripts' / 'main.lua'
 
 V04_NAMES = [
     'nd_get_debug_state', 'nd_get_performance', 'nd_get_profiler',
@@ -21,14 +22,14 @@ V04_NAMES = [
 
 
 class V04RegistryContract(unittest.TestCase):
-    def test_51_tools_add_only_nine_read_only_diagnostics(self):
+    def test_72_tools_retain_the_nine_v04_read_only_diagnostics(self):
         definitions = _tool_definitions()
         names = [item['name'] for item in definitions]
-        self.assertEqual(len(names), 51)
-        self.assertEqual(len(set(names)), 51)
+        self.assertEqual(len(names), 72)
+        self.assertEqual(len(set(names)), 72)
         self.assertEqual(tuple(v04_tools.NEW_TOOL_NAMES), tuple(V04_NAMES))
-        self.assertEqual(set(names) - set(V03_NAMES) - set(names[:13]) - set(V05_NAMES), set(V04_NAMES))
-        self.assertEqual(len(set(names) - set(V03_NAMES) - set(names[:13]) - set(V05_NAMES)), 9)
+        self.assertEqual(set(names) - set(V03_NAMES) - set(names[:13]) - set(V05_NAMES) - set(V06_NAMES), set(V04_NAMES))
+        self.assertEqual(len(set(names) - set(V03_NAMES) - set(names[:13]) - set(V05_NAMES) - set(V06_NAMES)), 9)
         for name in V04_NAMES:
             annotations = definitions[names.index(name)]['annotations']
             for key in ('readOnlyHint', 'idempotentHint'):

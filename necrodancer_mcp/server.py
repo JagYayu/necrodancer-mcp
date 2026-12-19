@@ -40,6 +40,7 @@ from .planning import ExplorationLedger, plan_path
 from .v03_tools import TOOL_DEFINITIONS as V03_TOOL_DEFINITIONS, call_v03_tool, is_v03_tool
 from .v04_tools import TOOL_DEFINITIONS as V04_TOOL_DEFINITIONS, call_v04_tool, is_v04_tool
 from .v05_tools import TOOL_DEFINITIONS as V05_TOOL_DEFINITIONS, call_v05_tool, is_v05_tool
+from .v06_tools import TOOL_DEFINITIONS as V06_TOOL_DEFINITIONS, call_v06_tool, is_v06_tool
 
 SETTINGS_ALLOWLIST = ("music_volume", "sound_volume", "framerate_limit", "vsync")
 SETTINGS_WRITABLE = ("music_volume", "sound_volume", "vsync")
@@ -401,6 +402,7 @@ def _tool_definitions() -> list[dict[str, Any]]:
         *V03_TOOL_DEFINITIONS,
         *V04_TOOL_DEFINITIONS,
         *V05_TOOL_DEFINITIONS,
+        *V06_TOOL_DEFINITIONS,
     ]
 
 
@@ -413,6 +415,8 @@ def _act_tool_definition() -> dict[str, Any]:
             "action accepts an orthogonal direction (up, down, left, right) or a named "
             "Action.Special token: wait (Idle), bomb, item_1, item_2, spell_1, spell_2, "
             "throw. direction remains a legacy alias for the four directions. "
+            "action_id accepts any registration id from the live Action.Special enum, "
+            "including third-party mods (call nd_list_custom_actions first). "
             "Returns accepted:true, or accepted:false with reason input_blocked or "
             "input_rejected; acceptance does not guarantee the action succeeds. "
             "Call nd_get_state afterward. This never writes position, health, enemies, "
@@ -431,8 +435,12 @@ def _act_tool_definition() -> dict[str, Any]:
                     "enum": list(ACT_DIRECTIONS),
                     "description": "Legacy alias for the four movement directions; use action for new code.",
                 },
+                "action_id": {
+                    "type": "integer",
+                    "description": "A live Action.Special enum registration id from nd_list_custom_actions; use for third-party mod action ids.",
+                },
             },
-            "anyOf": [{"required": ["action"]}, {"required": ["direction"]}],
+            "anyOf": [{"required": ["action"]}, {"required": ["direction"]}, {"required": ["action_id"]}],
             "additionalProperties": False,
         },
         "annotations": {
@@ -879,6 +887,8 @@ class McpStdioServer:
                 return self._success_response(request_id, call_v04_tool(self, name, arguments))
             if is_v05_tool(name):
                 return self._success_response(request_id, call_v05_tool(self, name, arguments))
+            if is_v06_tool(name):
+                return self._success_response(request_id, call_v06_tool(self, name, arguments))
             return self._error_response(request_id, -32602, f"Unknown tool: {name}")
 
         return self._error_response(request_id, -32601, f"Method not found: {method}")
@@ -1222,14 +1232,22 @@ class McpStdioServer:
             valid = isinstance(action, str) and action in ACT_DIRECTIONS
             if not valid:
                 return _tool_content("invalid_direction: direction must be exactly one of: up, down, left, right", is_error=True)
-        elif set(arguments) == {"action"}:
+            return self._act_bridge_call({"direction": action})
+        if set(arguments) == {"action"}:
             action = arguments["action"]
             valid = isinstance(action, str) and action in ACT_TOKENS
             if not valid:
                 return _tool_content("invalid_action: action must be exactly one of: " + ", ".join(ACT_TOKENS), is_error=True)
-        else:
-            return _tool_content("invalid_arguments: nd_act requires exactly one field, action (or legacy direction)", is_error=True)
-        result, error = self._bridge_call("act", {"direction": action})
+            return self._act_bridge_call({"direction": action})
+        if set(arguments) == {"action_id"}:
+            action_id = arguments["action_id"]
+            if type(action_id) is not int:
+                return _tool_content("invalid_action_id: action_id must be an integer from nd_list_custom_actions", is_error=True)
+            return self._act_bridge_call({"action_id": action_id})
+        return _tool_content("invalid_arguments: nd_act requires exactly one field: action, action_id, or legacy direction", is_error=True)
+
+    def _act_bridge_call(self, payload: dict[str, Any]) -> dict[str, Any]:
+        result, error = self._bridge_call("act", payload)
         if error is not None:
             return error
         assert result is not None
@@ -1238,59 +1256,4 @@ class McpStdioServer:
         return _tool_content(_json_dumps(result), structured=result)
 
 
-def _positive_int(value: str) -> int:
-    number = int(value)
-    if number <= 0:
-        raise argparse.ArgumentTypeError("must be a positive integer")
-    return number
 
-
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="necrodancer-mcp",
-        description="Stdio MCP server for the NecroDancer local single-player file mailbox bridge.",
-    )
-    parser.add_argument(
-        "--mailbox-dir",
-        type=Path,
-        default=None,
-        help="mailbox directory (default: %%LOCALAPPDATA%%\\NecroDancer\\NecroMCP)",
-    )
-    parser.add_argument(
-        "--timeout-ms",
-        type=_positive_int,
-        default=DEFAULT_TIMEOUT_MS,
-        help="per-call wait for a matching game response (default: 1000 ms)",
-    )
-    return parser
-
-
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
-
-    # JSON-RPC stdio is UTF-8 newline-delimited regardless of the Windows code page.
-    for stream in (sys.stdin, sys.stdout):
-        try:
-            stream.reconfigure(encoding="utf-8", newline="\n")
-        except (AttributeError, ValueError):
-            pass
-
-    mailbox_dir = args.mailbox_dir if args.mailbox_dir is not None else default_mailbox_dir()
-    mailbox = MailboxClient(mailbox_dir, args.timeout_ms)
-    try:
-        mailbox.cleanup_stale()
-    except OSError as exc:
-        print(f"[necrodancer-mcp] startup cleanup failed: {exc}", file=sys.stderr, flush=True)
-        return 2
-    print(
-        f"[necrodancer-mcp] ready mailbox={mailbox_dir} timeout_ms={args.timeout_ms}",
-        file=sys.stderr,
-        flush=True,
-    )
-
-    McpStdioServer(mailbox).serve()
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

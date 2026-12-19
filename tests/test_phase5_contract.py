@@ -12,7 +12,7 @@ class Phase5StateMachineSourceContract(unittest.TestCase):
     def setUpClass(cls):
         # Synchrony autoloads every .lua file under scripts/. Phase 21 split the
         # bridge into factories, so contract checks must cover all of them.
-        scripts = ROOT / 'deliverable' / 'NecroMCP' / 'scripts'
+        scripts = ROOT / 'mods' / 'NecroMCP' / 'scripts'
         cls.source = '\n'.join(
             path.read_text(encoding='utf-8') for path in sorted(scripts.rglob('*.lua'))
         )
@@ -40,7 +40,7 @@ class Phase5StateMachineSourceContract(unittest.TestCase):
 class Phase5EvidenceContract(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        base = ROOT / 'research' / 'phase5-pause-safe-step'
+        base = ROOT / 'tests' / 'fixtures' / 'phase5-pause-safe-step'
         cls.stability = json.loads((base / '15-pause-stability.json').read_text(encoding='utf-8'))
         cls.sequence = json.loads((base / '16-step-sequence.json').read_text(encoding='utf-8'))
         cls.invalid = json.loads((base / '14-invalid-direction.json').read_text(encoding='utf-8'))
