@@ -255,6 +255,24 @@ function M.new(ctx, readers)
 			local okDup, duplicates = pcall(events.getDuplicateHandlers)
 			if okDup and type(duplicates) == "table" then out.duplicate_handler_count = #duplicates end
 		end
+		local hasAnyError = out.has_error == true
+		local currentLines, currentExec = out.error_lines or {}, out.execution_errors or {}
+		if not hasAnyError then
+			out.stale_error_line_count = out.error_line_count or #currentLines
+			out.stale_error_lines = currentLines
+			out.stale_execution_error_count = out.execution_error_count or #currentExec
+			out.stale_execution_errors = currentExec
+			out.stale_error_mods = out.error_mods or {}
+			out.error_lines, out.error_line_count = {}, 0
+			out.execution_errors, out.execution_error_count = {}, 0
+			out.error_mods = {}
+		else
+			out.stale_error_line_count, out.stale_error_lines = 0, {}
+			out.stale_execution_error_count, out.stale_execution_errors = 0, {}
+			out.stale_error_mods = {}
+		end
+		out.error_lines_stale = out.stale_error_line_count > 0 or out.stale_execution_error_count > 0 or #out.stale_error_mods > 0
+		out.error_snapshot_source = "has_error is authoritative; stale arrays are leftover records, not current errors"
 		return out
 	end
 

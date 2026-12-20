@@ -2,9 +2,9 @@
   "namespace": "NecroMCP",
   "name": "NecroMCP",
   "displayName": "NecroMCP",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "synchronyVersion": "4.2.1",
-  "description": "Local single-player NecroDancer Synchrony bridge for necrodancer-mcp. Dedicated JSON file mailbox; protocol v1; pause-safe steps, floor planning, variable-radius bounded views, 11 named normal action tokens and action_id, allowlisted settings, schema/world/tile/menu/enum/soundtrack introspection, gated DebugCommand, scenarios, reload, event trace and run_lua execution.",
+  "description": "Local single-player NecroDancer Synchrony bridge for necrodancer-mcp. Dedicated JSON file mailbox; protocol v1; pause-safe steps, floor planning, variable-radius bounded views, 11 named normal action tokens and action_id, allowlisted settings, schema/world/tile/menu/enum/soundtrack introspection, gated DebugCommand, scenarios, reload, event trace, run_lua execution and read-only animation/sprite-atlas contract diagnostics.",
   "author": "necrodancer-mcp",
   "dependencies": {},
   "api": {

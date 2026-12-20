@@ -1,6 +1,6 @@
 # NecroMCP tool reference
 
-This is the single maintained reference for all **79** current `nd_*` MCP tools. Tool descriptions, argument names and annotations below are generated from the live `necrodancer_mcp` tool registry; the Lua / mailbox ground truth is in [the mailbox protocol](mailbox-protocol.md). Update this file in the same change whenever a tool contract changes. Release history lives only in [CHANGELOGS.md](../CHANGELOGS.md).
+This is the single maintained reference for all **81** current `nd_*` MCP tools. Tool descriptions, argument names and annotations below are generated from the live `necrodancer_mcp` tool registry; the Lua / mailbox ground truth is in [the mailbox protocol](mailbox-protocol.md). Update this file in the same change whenever a tool contract changes. Release history lives only in [CHANGELOGS.md](../CHANGELOGS.md).
 
 > Scope: local single-player only. Tested game snapshot v4.2.1-b5713 / Synchrony 4.2.1. Read-only means no game state is changed; state-changing tools are called out below. ⚠ marks tools that deserve extra care. The full surface requires the 15 privileged modules listed in the [README Runtime permissions](../README.md) section; all live evidence was collected with a wildcard whitelist, not a stock config.
 
@@ -742,8 +742,35 @@ Observe synchronous event handlers without screenshots. action=start wraps the s
 
 _Annotations: readOnlyHint=false, destructiveHint=false, idempotentHint=false, openWorldHint=false._
 
+## Animation/sprite contract diagnostics (2)
+
+### `nd_get_animation_contract` — Read one entity type's sprite and animation frame contract
+
+Read-only contract derived from the live merged ECS prototype: sprite texture, cell width/height, spriteSheet.frameX/frameY, and the maximum 1-based frameX/frameY found in animation frames and frame* fields across sprite/animation components. Reports required columns/rows and compares them with gfx.getImageSize(texture) to catch too-small atlases. validation_status is pass, fail, unknown or not_applicable; violations explain mismatches; sources and optional clips show where values came from. Conservative static prototype scan only: does not run animation logic, check timing, directional rows or rendering, so valid does not prove the visual result. For a namespace sweep use nd_validate_sprite_atlas. A live frame index is readable with nd_get_entity component spriteSheet.
+
+**Arguments:**
+- `entity_type` (string, required) — Exact entity type name, e.g. from nd_list_entity_types.
+- `include_clips` (boolean, optional) — Include compact animation component names/frame counts, default true.
+
+_Annotations: readOnlyHint=true, destructiveHint=false, idempotentHint=true, openWorldHint=false._
+
+### `nd_validate_sprite_atlas` — Validate sprite atlas capacity for one entity type or a namespace query
+
+Read-only batch form for animation-asset validation. Pass exactly one of entity_type or query. With query, scans sprite-bearing entity types whose names contain the substring (case-insensitive), sorted by name, default limit 20 (max 100). Each item has the same conservative fields as nd_get_animation_contract without clips; returns valid_count, invalid_count, all_valid, results and violations. It only compares texture dimensions with scanned maximum frame indices. Dynamic or unreadable values can make a result unknown; unknown is not a pass. A pass is not a guarantee of animation timing or visual quality.
+
+**Arguments:**
+- `entity_type` (string, optional) — Validate exactly this entity type.
+- `query` (string, optional) — Validate matching sprite-bearing entity types, e.g. a mod namespace prefix.
+- `limit` (integer, optional) — For query mode: maximum sorted entity types to check, default 20.
+
+_Annotations: readOnlyHint=true, destructiveHint=false, idempotentHint=true, openWorldHint=false._
+
 ## Live-evidence boundary
 
 The earlier 51-tool surface is covered in CHANGELOGS and the skill reference. In the v0.6 pass all 21 added tools were called at least once live; in the v0.7 pass the additions were exercised in a paused local single-player run: enum list/get returned accepted_names and preview_values for `Action.Special` and 18 values; event-handler listing filtered `tick` to the one `NecroMCP_necromcpMailboxPoll` handler (82 total); scenario timeScale 1→2→1, spawn Bat (87→88 entities), goto level 2→1 and select_character Melody all executed (select_character changes the lobby’s next-run selection only, not the active Cadence); `nd_trace_events` start/read/since_seq/limit/clear/stop worked with a 20-record ring (dropped counter increased), restored one wrapper and stopped sequence growth. `nd_reload_mod {name:"NecroMCP"}` successfully unmounted and remounted v0.7.0 via the game’s load path; the reply is followed by a confirming nd_get_mod_load_report. Profiler-active, active-replay, malformed platform data and rare branches remain unit/source-reviewed only.
+
+The v0.8 pass live-called both read-only animation diagnostics on the paused local single-player game. nd_get_animation_contract on Skeleton returned validation_status pass after the field-scoped fix (tellAnimation frames 5–8; max_frame_x=8 from clips, required_width=192, 384×56 texture, 16×2 cells; sprite_sheet frame_x=1 frame_y=1). A 27-type Skeleton-family nd_validate_sprite_atlas query returned 26 pass and one conservative candidate failure: Skeleton4 (texture 192×50 gives 8×2 cells; scanned clips need 12×2 / 288×50). Whether that extra clip is reachable in normal play is unresolved and is a lead to investigate, not a confirmed base-game bug. The first live call counted prototype metadata _ids/_defaults as frame values (a false 138); the module was fixed to read only schema fields and to skip underscore keys, then reloaded. The contract is a static metadata check: animation timing, directional rows and visual results remain unverified. nd_get_errors now returns active error_lines/execution_errors only when has_error is true; leftover arrays are separately named stale_error_lines/stale_execution_errors/stale_error_mods and error_lines_stale flags them.
+
+
 
 See [the agent playbook](agent-playbook.md) for the safe operating loop, and [the mailbox protocol](mailbox-protocol.md) for raw method contracts.

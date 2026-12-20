@@ -2,7 +2,7 @@
 
 <img src="docs/assets/necromcp-banner.svg" alt="NecroMCP — a local single-player bridge for Crypt of the NecroDancer" width="100%" />
 
-[![Game snapshot](https://img.shields.io/badge/game-v4.2.1--b5713-8b5cf6.svg)](#compatibility-and-validation) [![Transport](https://img.shields.io/badge/MCP-stdio-2d79c7.svg)](#how-it-works) [![Tests](https://img.shields.io/badge/tests-109%20passing-22c55e.svg)](#development) [![Scope](https://img.shields.io/badge/scope-local%20single--player%20only-d97706.svg)](#safety-model) [![License](https://img.shields.io/badge/license-WTFPL-16a34a.svg)](LICENSE)
+[![Game snapshot](https://img.shields.io/badge/game-v4.2.1--b5713-8b5cf6.svg)](#compatibility-and-validation) [![Transport](https://img.shields.io/badge/MCP-stdio-2d79c7.svg)](#how-it-works) [![Tests](https://img.shields.io/badge/tests-113%20passing-22c55e.svg)](#development) [![Scope](https://img.shields.io/badge/scope-local%20single--player%20only-d97706.svg)](#safety-model) [![License](https://img.shields.io/badge/license-WTFPL-16a34a.svg)](LICENSE)
 
 **English** · [简体中文](README.zh-CN.md) · [Agent playbook](docs/agent-playbook.md) · [Tool reference](docs/tool-reference.md) · [Mailbox protocol](docs/mailbox-protocol.md) · [Docs index](docs/README.md) · [Changelogs](CHANGELOGS.md)
 
@@ -10,7 +10,7 @@
 
 ---
 
-NecroMCP is a small in-game mod plus a local stdio [Model Context Protocol](https://modelcontextprotocol.io/) server for **Crypt of the NecroDancer + Synchrony**. It lets an AI inspect a visibility-limited view of a local single-player run, send ordinary inputs through the game's own input pipeline, and use screenshot-free diagnostics, schema and entity queries, menu actions, enums, soundtracks and dynamic Lua for mod debugging. The server exposes **79 nd_* tools**: 13 core, 27 API-family, 9 read-only diagnostics, 2 gated DebugCommand tools and 21 schema/world/menu/soundtrack/Lua tools. The single maintained reference is [docs/tool-reference.md](docs/tool-reference.md). Release history lives only in [CHANGELOGS.md](CHANGELOGS.md).
+NecroMCP is a small in-game mod plus a local stdio [Model Context Protocol](https://modelcontextprotocol.io/) server for **Crypt of the NecroDancer + Synchrony**. It lets an AI inspect a visibility-limited view of a local single-player run, send ordinary inputs through the game's own input pipeline, and use screenshot-free diagnostics, schema and entity queries, menu actions, enums, soundtracks and dynamic Lua for mod debugging. The server exposes **81 nd_* tools**: 13 core, 27 API-family, 9 read-only diagnostics, 2 gated DebugCommand tools, 21 schema/world/menu/soundtrack/Lua tools, 7 scenario/reload/event-trace tools and 2 animation-contract diagnostics. The single maintained reference is [docs/tool-reference.md](docs/tool-reference.md). Release history lives only in [CHANGELOGS.md](CHANGELOGS.md).
 
 > **Scope.** Local single-player only. Tested on Windows with game v4.2.1-b5713 and Synchrony 4.2.1. It is not a general modding API and makes no multiplayer or replay-safety claim.
 
@@ -32,9 +32,9 @@ The core rule remains: observations are read-only; ordinary movement and actions
 
 ## How it works
 
-1. **Python MCP server** — necrodancer_mcp/server.py serves 79 nd_* tools over newline-delimited JSON-RPC on stdio. It validates arguments before any mailbox request, and does the local-only deterministic BFS in planning.py. It is single-request and synchronous: use one server per mailbox.
+1. **Python MCP server** — necrodancer_mcp/server.py serves 81 nd_* tools over newline-delimited JSON-RPC on stdio. It validates arguments before any mailbox request, and does the local-only deterministic BFS in planning.py. It is single-request and synchronous: use one server per mailbox.
 2. **File mailbox** — %LOCALAPPDATA%\NecroDancer\NecroMCP through Storage.new("NecroMCP", Storage.Location.USER_DATA_TRANSIENT, false). request.json and response.json are published by atomic rename. It is a protocol channel, not the game log.
-3. **In-game Lua mod** — mods/NecroMCP/scripts/main.lua is 66 lines of boot glue over 18 inert factory modules under mods/NecroMCP/scripts/necromcp/. Only main registers the single event.tick mailbox poll. No per-module timers are added.
+3. **In-game Lua mod** — mods/NecroMCP/scripts/main.lua is 67 lines of boot glue over 19 inert factory modules under mods/NecroMCP/scripts/necromcp/. Only main registers the single event.tick mailbox poll. No per-module timers are added.
 
 ## Quick start
 
@@ -57,7 +57,7 @@ The core rule remains: observations are read-only; ordinary movement and actions
    6. Read or write nd_get_settings/nd_set_setting only for allowlisted keys. Write values: music_volume, sound_volume (0–1, step 0.05), vsync (boolean). framerate_limit is read-only. Read back and restore every change.
    7. **Debug without screenshots.** nd_get_debug_state shows gates and nd_get_errors shows live error state. With the console gate enabled, nd_list_debug_commands / nd_run_debug_command run a registered DebugCommand (like spawn ["Slime",1,0]) and mark the session's leaderboard as invalid. For code, ⚠ nd_run_lua uses core.StandardLibrary.loadstring with a debug instruction budget; it is a sandbox escape. For state changes without screenshots, use nd_scenario_* (same DebugCommand gate, leaderboard invalidated), ⚠ nd_reload_mod when paused, nd_trace_events for bounded event observation, nd_list_enums/nd_get_enum for accepted enum aliases, and nd_get_event_handlers with its mod filter.
 
-After a timeout, re-read state — do not auto-resend. The [agent playbook](docs/agent-playbook.md) has the complete checklist and recovery table. Every argument, default and warning for all 79 tools is in the [tool reference](docs/tool-reference.md).
+After a timeout, re-read state — do not auto-resend. The [agent playbook](docs/agent-playbook.md) has the complete checklist and recovery table. Every argument, default and warning for all 81 tools is in the [tool reference](docs/tool-reference.md).
 
 ## Uninstall
 
@@ -123,7 +123,7 @@ system.mod.ModLoader
 | Document | Read it for |
 |---|---|
 | [Agent playbook](docs/agent-playbook.md) · [中文](docs/agent-playbook.zh-CN.md) | Safe workflow, guards, recovery and hand-off. |
-| [Tool reference](docs/tool-reference.md) · [中文](docs/tool-reference.zh-CN.md) | The single reference for all 79 nd_* tools: arguments, annotations, warnings. |
+| [Tool reference](docs/tool-reference.md) · [中文](docs/tool-reference.zh-CN.md) | The single reference for all 81 nd_* tools: arguments, annotations, warnings. |
 | [Mailbox protocol](docs/mailbox-protocol.md) · [中文](docs/mailbox-protocol.zh-CN.md) | Wire contract for protocol v1 and raw methods. |
 | [Docs index](docs/README.md) | How the documents fit together. |
 | [Changelogs](CHANGELOGS.md) · [中文](CHANGELOGS.zh-CN.md) | Release history only. |
@@ -133,8 +133,8 @@ system.mod.ModLoader
 
 python -m unittest discover -s tests -v
 
-- 109 standard-library unit tests cover protocol, pause-safe steps, all tool contracts and Lua module invariants.
-- Source of truth: necrodancer_mcp/ (server, mailbox, planning and tool registries) and mods/NecroMCP/scripts/necromcp/ (18 Lua modules; main.lua is 66-line boot glue, one event.tick registration).
+- 113 standard-library unit tests cover protocol, pause-safe steps, all tool contracts and Lua module invariants.
+- Source of truth: necrodancer_mcp/ (server, mailbox, planning and tool registries) and mods/NecroMCP/scripts/necromcp/ (19 Lua modules; main.lua is 67-line boot glue, one event.tick registration).
 - scripts/smoke_client.py is an independent stdio smoke client.
 - Contribution rules: see [CONTRIBUTING.md](CONTRIBUTING.md). Issues are welcome; this repository does not accept pull requests.
 
@@ -143,7 +143,7 @@ python -m unittest discover -s tests -v
 | Area | Verified | Boundary |
 |---|---|---|
 | Core bridge, pause-safe steps, view, settings, planning, inventory, bomb | Real local single-player run on Windows | One snapshot; no multiplayer/replay test |
-| Protocol errors and edge cases | 109 unit tests and source review | Some branches are source/unit-only |
+| Protocol errors and edge cases | 113 unit tests and source review | Some branches are source/unit-only |
 | API-family tools (27) | Source review, unit/contract tests, synthetic Lua fixtures | Not all live-tested |
 | Read-only diagnostics (9) | All nine called live in a paused local run; two fix rounds | Profiler empty, replay inactive; active branches source/unit-only |
 | v0.6 tools (21) | Each called live; final reload fixed runtime bugs | Rare availability branches, active profiler/replay remain source/unit-only |

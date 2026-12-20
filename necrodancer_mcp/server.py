@@ -42,6 +42,7 @@ from .v04_tools import TOOL_DEFINITIONS as V04_TOOL_DEFINITIONS, call_v04_tool, 
 from .v05_tools import TOOL_DEFINITIONS as V05_TOOL_DEFINITIONS, call_v05_tool, is_v05_tool
 from .v06_tools import TOOL_DEFINITIONS as V06_TOOL_DEFINITIONS, call_v06_tool, is_v06_tool
 from .v07_tools import TOOL_DEFINITIONS as V07_TOOL_DEFINITIONS, call_v07_tool, is_v07_tool
+from .v08_tools import TOOL_DEFINITIONS as V08_TOOL_DEFINITIONS, call_v08_tool, is_v08_tool
 
 SETTINGS_ALLOWLIST = ("music_volume", "sound_volume", "framerate_limit", "vsync")
 SETTINGS_WRITABLE = ("music_volume", "sound_volume", "vsync")
@@ -405,6 +406,7 @@ def _tool_definitions() -> list[dict[str, Any]]:
         *V05_TOOL_DEFINITIONS,
         *V06_TOOL_DEFINITIONS,
         *V07_TOOL_DEFINITIONS,
+        *V08_TOOL_DEFINITIONS,
     ]
 
 
@@ -893,6 +895,8 @@ class McpStdioServer:
                 return self._success_response(request_id, call_v06_tool(self, name, arguments))
             if is_v07_tool(name):
                 return self._success_response(request_id, call_v07_tool(self, name, arguments))
+            if is_v08_tool(name):
+                return self._success_response(request_id, call_v08_tool(self, name, arguments))
             return self._error_response(request_id, -32602, f"Unknown tool: {name}")
 
         return self._error_response(request_id, -32601, f"Method not found: {method}")

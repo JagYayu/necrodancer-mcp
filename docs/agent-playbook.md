@@ -2,7 +2,7 @@
 
 **English** · [简体中文](agent-playbook.zh-CN.md) · [README](../README.md) · [Mailbox protocol](mailbox-protocol.md)
 
-This is the short operating checklist for an agent using the delivered README and protocol. Read README.md first for setup, whitelist precondition and the 79-tool reference (13 core + 27 API-family + 9 read-only diagnostics + 2 DebugCommand tools + 21 schema/world/menu/soundtrack/Lua tools + 7 scenario/reload/event-trace tools). For argument details read [API-family tools](tool-reference.md), [read-only diagnostics](tool-reference.md) and the [view, action and DebugCommand reference](tool-reference.md); the short rules are below.
+This is the short operating checklist for an agent using the delivered README and protocol. Read README.md first for setup, whitelist precondition and the 81-tool reference (13 core + 27 API-family + 9 read-only diagnostics + 2 DebugCommand tools + 21 schema/world/menu/soundtrack/Lua tools + 7 scenario/reload/event-trace tools + 2 animation-contract diagnostics). For argument details read [API-family tools](tool-reference.md), [read-only diagnostics](tool-reference.md) and the [view, action and DebugCommand reference](tool-reference.md); the short rules are below.
 
 ## Boundaries
 

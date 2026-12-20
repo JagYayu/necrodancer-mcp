@@ -6,7 +6,7 @@ This is the map of the current documentation. Release history only lives in the 
 
 - [README](../README.md) · [简体中文](../README.zh-CN.md) — install, wire an MCP host, and the short safe loop.
 - [Agent playbook](agent-playbook.md) · [中文](agent-playbook.zh-CN.md) — practical workflow, guards and recovery.
-- [Tool reference](tool-reference.md) · [中文](tool-reference.zh-CN.md) — the single manual for all 79 current nd_* tools, their arguments and annotations.
+- [Tool reference](tool-reference.md) · [中文](tool-reference.zh-CN.md) — the single manual for all 81 current nd_* tools, their arguments and annotations.
 - [Mailbox protocol](mailbox-protocol.md) · [中文](mailbox-protocol.zh-CN.md) — wire contract for protocol v1.
 
 ## Reading paths
@@ -23,7 +23,7 @@ This is the map of the current documentation. Release history only lives in the 
 - Python MCP server and validation: [`necrodancer_mcp/server.py`](../necrodancer_mcp/server.py) and the `*_tools.py` registries.
 - Game-side Lua: [`mods/NecroMCP/scripts/main.lua`](../mods/NecroMCP/scripts/main.lua) and [`mods/NecroMCP/scripts/necromcp/`](../mods/NecroMCP/scripts/necromcp/).
 - Tests: [`tests/`](../tests/).
-- Current tool count: 79 (13 core, 27 API-family, 9 read-only diagnostic, 2 DebugCommand, 21 schema/world/menu/soundtrack/Lua tools, 7 scenario/reload/event-trace tools).
+- Current tool count: 81 (13 core, 27 API-family, 9 read-only diagnostic, 2 DebugCommand, 21 schema/world/menu/soundtrack/Lua tools, 7 scenario/reload/event-trace tools, 2 animation-contract diagnostics).
 
 ## Documentation conventions
 

@@ -2,7 +2,7 @@
 
 <img src="docs/assets/necromcp-banner.svg" alt="NecroMCP — Crypt of the NecroDancer 本地单人桥" width="100%" />
 
-[![游戏快照](https://img.shields.io/badge/game-v4.2.1--b5713-8b5cf6.svg)](#兼容性与验证) [![传输](https://img.shields.io/badge/MCP-stdio-2d79c7.svg)](#工作原理) [![测试](https://img.shields.io/badge/tests-109%20passing-22c55e.svg)](#开发) [![范围](https://img.shields.io/badge/scope-local%20single--player%20only-d97706.svg)](#安全模型) [![许可证](https://img.shields.io/badge/license-WTFPL-16a34a.svg)](LICENSE)
+[![游戏快照](https://img.shields.io/badge/game-v4.2.1--b5713-8b5cf6.svg)](#兼容性与验证) [![传输](https://img.shields.io/badge/MCP-stdio-2d79c7.svg)](#工作原理) [![测试](https://img.shields.io/badge/tests-113%20passing-22c55e.svg)](#开发) [![范围](https://img.shields.io/badge/scope-local%20single--player%20only-d97706.svg)](#安全模型) [![许可证](https://img.shields.io/badge/license-WTFPL-16a34a.svg)](LICENSE)
 
 [English](README.md) · **简体中文** · [Agent 操作手册](docs/agent-playbook.zh-CN.md) · [工具参考](docs/tool-reference.zh-CN.md) · [Mailbox 协议](docs/mailbox-protocol.zh-CN.md) · [文档索引](docs/README.md) · [版本变更](CHANGELOGS.zh-CN.md)
 
@@ -10,7 +10,7 @@
 
 ---
 
-NecroMCP 是一个小型游戏内 Mod 加本地 stdio [Model Context Protocol](https://modelcontextprotocol.io/) 服务器，面向 **Crypt of the NecroDancer + Synchrony**。AI 可以查看本地单人局的受限可见视图，通过游戏自己的输入管线发送普通输入，并使用不依赖截图的诊断、schema 与实体查询、菜单动作、枚举、原声带和动态 Lua 来调试 Mod。服务器暴露 **79 个 nd_* 工具**：13 个核心工具、27 个 API 家族工具、9 个只读诊断、2 个带门控的 DebugCommand 工具，以及 21 个 schema/世界/菜单/原声带/Lua 工具。唯一维护中的工具参考是 [docs/tool-reference.zh-CN.md](docs/tool-reference.zh-CN.md)。版本变更只记录在 [CHANGELOGS.zh-CN.md](CHANGELOGS.zh-CN.md)。
+NecroMCP 是一个小型游戏内 Mod 加本地 stdio [Model Context Protocol](https://modelcontextprotocol.io/) 服务器，面向 **Crypt of the NecroDancer + Synchrony**。AI 可以查看本地单人局的受限可见视图，通过游戏自己的输入管线发送普通输入，并使用不依赖截图的诊断、schema 与实体查询、菜单动作、枚举、原声带和动态 Lua 来调试 Mod。服务器暴露 **81 个 nd_* 工具**：13 个核心工具、27 个 API 家族工具、9 个只读诊断、2 个带门控的 DebugCommand 工具，以及 21 个 schema/世界/菜单/原声带/Lua 工具、7 个场景/重载/事件追踪工具与 2 个动画契约诊断工具。唯一维护中的工具参考是 [docs/tool-reference.zh-CN.md](docs/tool-reference.zh-CN.md)。版本变更只记录在 [CHANGELOGS.zh-CN.md](CHANGELOGS.zh-CN.md)。
 
 > **范围：** 仅本地单人。已在 Windows、游戏 v4.2.1-b5713 与 Synchrony 4.2.1 上测试。它不是通用 modding API，不承诺多人游戏或回放安全。
 
@@ -32,9 +32,9 @@ NecroMCP 是一个小型游戏内 Mod 加本地 stdio [Model Context Protocol](h
 
 ## 工作原理
 
-1. **Python MCP 服务器**：necrodancer_mcp/server.py 通过 stdio 的逐行 JSON-RPC 提供 79 个 nd_* 工具。任何 mailbox 请求前先校验参数；planning.py 在本地执行确定性的 BFS。同步单请求：每个 mailbox 只开一个服务器。
+1. **Python MCP 服务器**：necrodancer_mcp/server.py 通过 stdio 的逐行 JSON-RPC 提供 81 个 nd_* 工具。任何 mailbox 请求前先校验参数；planning.py 在本地执行确定性的 BFS。同步单请求：每个 mailbox 只开一个服务器。
 2. **文件 mailbox**：%LOCALAPPDATA%\NecroDancer\NecroMCP，使用 Storage.new("NecroMCP", Storage.Location.USER_DATA_TRANSIENT, false)。request.json 与 response.json 以原子重命名发布。它是协议通道，不是游戏日志。
-3. **游戏内 Lua Mod**：mods/NecroMCP/scripts/main.lua 是 66 行启动胶水，下面有 18 个惰性工厂模块（necromcp/）。只有 main 注册唯一一次 event.tick 的 mailbox 轮询；没有给模块加额外计时器。
+3. **游戏内 Lua Mod**：mods/NecroMCP/scripts/main.lua 是 67 行启动胶水，下面有 19 个惰性工厂模块（necromcp/）。只有 main 注册唯一一次 event.tick 的 mailbox 轮询；没有给模块加额外计时器。
 
 ## 快速开始
 
@@ -53,7 +53,7 @@ NecroMCP 是一个小型游戏内 Mod 加本地 stdio [Model Context Protocol](h
    6. 用 nd_get_settings / nd_set_setting 读写白名单设置：music_volume、sound_volume（0–1，步长 0.05）、vsync（布尔）可写；framerate_limit 只读。改完读回并恢复。
    7. **不靠截图调试。** nd_get_debug_state 看门控，nd_get_errors 看实时错误。控制台门控开启时，nd_list_debug_commands / nd_run_debug_command 可运行已注册 DebugCommand（如 spawn ["Slime",1,0]），并设置本次会话排行榜失效。要执行代码用 ⚠ nd_run_lua：它用 core.StandardLibrary.loadstring + debug 指令预算，是沙箱逃逸。不靠截图改变状态可用 nd_scenario_*（同一 DebugCommand 门控、排行榜失效），暂停时用 ⚠ nd_reload_mod；用 nd_trace_events 做有界事件观测；nd_list_enums/nd_get_enum 提供 accepted_names；nd_get_event_handlers 支持 mod 过滤。
 
-超时后先重读状态，绝不自动重发。完整检查表与恢复表在 [Agent 操作手册](docs/agent-playbook.zh-CN.md)；所有 79 个工具的参数、默认值、警告在 [工具参考](docs/tool-reference.zh-CN.md)。
+超时后先重读状态，绝不自动重发。完整检查表与恢复表在 [Agent 操作手册](docs/agent-playbook.zh-CN.md)；所有 81 个工具的参数、默认值、警告在 [工具参考](docs/tool-reference.zh-CN.md)。
 
 ## 卸载
 
@@ -119,7 +119,7 @@ system.mod.ModLoader
 | 文档 | 用途 |
 |---|---|
 | [Agent 操作手册](docs/agent-playbook.zh-CN.md) · [English](docs/agent-playbook.md) | 安全流程、护栏、恢复与交接 |
-| [工具参考](docs/tool-reference.zh-CN.md) · [English](docs/tool-reference.md) | 79 个工具的完整唯一参考：参数、注解、警告 |
+| [工具参考](docs/tool-reference.zh-CN.md) · [English](docs/tool-reference.md) | 81 个工具的完整唯一参考：参数、注解、警告 |
 | [Mailbox 协议](docs/mailbox-protocol.zh-CN.md) · [English](docs/mailbox-protocol.md) | protocol v1 线协议与原始方法 |
 | [文档索引](docs/README.md) | 文档之间的关系 |
 | [版本变更](CHANGELOGS.zh-CN.md) · [English](CHANGELOGS.md) | 只记录发布历史 |
@@ -129,8 +129,8 @@ system.mod.ModLoader
 
 python -m unittest discover -s tests -v
 
-- 109 个标准库单元测试覆盖协议、暂停安全步进、全部工具契约与 Lua 模块不变量。
-- 事实来源：necrodancer_mcp/（服务器、mailbox、规划与工具注册表）、mods/NecroMCP/scripts/necromcp/（18 个 Lua 模块；main.lua 是 66 行启动胶水，只有一次 event.tick 注册）。
+- 113 个标准库单元测试覆盖协议、暂停安全步进、全部工具契约与 Lua 模块不变量。
+- 事实来源：necrodancer_mcp/（服务器、mailbox、规划与工具注册表）、mods/NecroMCP/scripts/necromcp/（19 个 Lua 模块；main.lua 是 67 行启动胶水，只有一次 event.tick 注册）。
 - scripts/smoke_client.py 是独立的 stdio 冒烟客户端。
 - 贡献规则见 [CONTRIBUTING.md](CONTRIBUTING.md)：欢迎 issue；本仓库不接受 Pull Request。
 
@@ -139,7 +139,7 @@ python -m unittest discover -s tests -v
 | 范围 | 已验证 | 边界 |
 |---|---|---|
 | 核心桥、暂停安全步进、视图、设置、规划、背包、炸弹 | Windows 本地单人对局实机 | 单快照；未测多人/回放 |
-| 协议错误与边界 | 109 个单元测试与源码审阅 | 部分分支只有源码/单元证据 |
+| 协议错误与边界 | 113 个单元测试与源码审阅 | 部分分支只有源码/单元证据 |
 | API 家族工具（27） | 源码、契约测试、合成 Lua fixture | 不是全部实机 |
 | 只读诊断（9） | 九个都在暂停本地局实机调用；两轮修复 | profiler 空、replay 未激活，分支只有源码/单元证据 |
 | v0.6 工具（21） | 每个都实机调用；最终重载修复直接缺陷 | 罕见可用性、激活的 profiler/replay 仍只有源码/单元证据 |

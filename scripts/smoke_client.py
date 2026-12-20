@@ -212,7 +212,7 @@ def main(argv: list[str] | None = None) -> int:
             {
                 "protocolVersion": "2025-06-18",
                 "capabilities": {},
-                "clientInfo": {"name": "necrodancer-mcp-smoke", "version": "1.0.1"},
+                "clientInfo": {"name": "necrodancer-mcp-smoke", "version": "1.1.0"},
             },
             wait_s=wait_s,
         )

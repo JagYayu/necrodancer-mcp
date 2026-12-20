@@ -1,6 +1,6 @@
 # NecroMCP 工具参考（中文）
 
-这是当前 **79 个 `nd_*` 工具**的唯一中文工具参考。完整参数表、每个参数的逐字英文说明与注解由当前 `necrodancer_mcp` 注册表生成，见 [English tool reference](tool-reference.md)；本文给出完整分类、中文用途和 v0.6/v0.7 方法的要点。发布历史只放在 [CHANGELOGS.zh-CN.md](../CHANGELOGS.zh-CN.md)。
+这是当前 **81 个 `nd_*` 工具**的唯一中文工具参考。完整参数表、每个参数的逐字英文说明与注解由当前 `necrodancer_mcp` 注册表生成，见 [English tool reference](tool-reference.md)；本文给出完整分类、中文用途和 v0.6/v0.7 方法的要点。发布历史只放在 [CHANGELOGS.zh-CN.md](../CHANGELOGS.zh-CN.md)。
 
 范围：本地单人；已测 Windows + game v4.2.1-b5713 / Synchrony 4.2.1。`readOnlyHint` 不等于“无副作用”的许可保证；⚠ 工具要特别小心。 完整工具面需要 [README](../README.zh-CN.md) 的“运行权限”中列出的 15 个特权模块；全部实机证据采集时使用通配符白名单，不是默认配置。
 
@@ -116,9 +116,16 @@
 
 另：`nd_list_enums` / `nd_get_enum` 的枚举记录增加 `accepted_names` 和 `preview_values`（前5项，include_values 时全量）；`nd_get_event_handlers` 的 handler 行新增 `mod`，可按 mod 过滤。
 
+## 2 个 v1.1.0 动画/图层契约诊断工具（只读）
+
+- `nd_get_animation_contract` — entity_type 必填，include_clips 默认 true。从实时合并 ECS 原型读取 sprite、spriteSheet 与动画的 1-based frameX/frameY 最大值，比较 `gfx.getImageSize(texture)` 算出的可用列/行；返回 validation_status(pass/fail/unknown/not_applicable)、violations、required_width/height、sources、clips。它是保守的静态原型扫描，不证明时序、方向行或渲染效果。
+- `nd_validate_sprite_atlas` — entity_type 或 query 二选一；query 按实体类型名子串匹配 sprite-bearing 类型，limit 1–100 默认20。返回 valid_count、invalid_count、all_valid 和逐类型结果（同上但不含 clips）；unknown 不算通过。
+- 实机 Skeleton：tellAnimation 的 frames 5–8 → max_frame_x 8、required_width 192，384×56 贴图通过（16×2 可用）；27 个 Skeleton 家族里 26 pass、1 个保守候选失败 Skeleton4（192×50 只够 8×2，扫描认为要 12×2 / 288×50，是否可达的正常动画未确认，不能直接说成原版 bug）。初版把 `_ids/_defaults` 元数据当帧号（虚高138），修成按 schema 字段读取并跳过下划线键后实测。
+- 另外 `nd_get_errors` 现在以 has_error 为准：只有 has_error=true 才把 error_lines/execution_errors 当作当前错误；旧残留放 stale_error_lines / stale_execution_errors / stale_error_mods 与 error_lines_stale 标志。
+
 ## 实机证据边界
 
 v0.6 的 21 个新工具都在本地单人游戏里至少调用过一次；最后重载后，`nd_get_entity` 默认简化响应从超时 >15s 降到 ~0.25s（仍须先指定 `component` 读取字段），`nd_run_lua` 验证了标准库、varargs、多返回、预算中止与语法错误，`nd_act {action_id:11}` 在节拍窗口生成了 BombLit 并消耗 Bomb。
-v0.7 的新增能力在暂停的本地单人局中实测：枚举 accepted_names/preview_values、事件过滤、timeScale 1→2→1、spawn Bat 87→88、goto level 2→1、select_character 仅改大厅选择、trace 的 start/read/since_seq/limit/clear/stop（20 条环形缓冲、dropped 增长、stop 后 seq 不变、恢复1个 wrapper）以及 nd_reload_mod 自卸载→重挂成功。事件名省略=全部事件及活跃 profiler/replay 等分支仍是源码/单元测试范围。
+v0.8 两个动画诊断工具已实机调用成功并修复了字段范围误扫；v0.7 的新增能力在暂停的本地单人局中实测：枚举 accepted_names/preview_values、事件过滤、timeScale 1→2→1、spawn Bat 87→88、goto level 2→1、select_character 仅改大厅选择、trace 的 start/read/since_seq/limit/clear/stop（20 条环形缓冲、dropped 增长、stop 后 seq 不变、恢复1个 wrapper）以及 nd_reload_mod 自卸载→重挂成功。事件名省略=全部事件及活跃 profiler/replay 等分支仍是源码/单元测试范围。v0.8 的接口是静态元数据检查；动画渲染、时序仍须实际观察。
 
 见 [Agent 操作手册](agent-playbook.zh-CN.md) 与 [Mailbox 协议](mailbox-protocol.zh-CN.md)。

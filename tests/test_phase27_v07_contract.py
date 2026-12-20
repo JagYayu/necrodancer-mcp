@@ -19,13 +19,13 @@ V07_NAMES = [
 
 
 class V07ContractTests(unittest.TestCase):
-    def test_79_tools_add_seven_v07_definitions(self):
+    def test_81_tools_add_seven_v07_definitions(self):
         definitions = _tool_definitions()
         names = [d["name"] for d in definitions]
-        self.assertEqual(len(names), 79)
-        self.assertEqual(len(set(names)), 79)
+        self.assertEqual(len(names), 81)
+        self.assertEqual(len(set(names)), 81)
         self.assertEqual(tuple(v07_tools.NEW_TOOL_NAMES), tuple(V07_NAMES))
-        self.assertEqual(names[-7:], V07_NAMES)
+        self.assertEqual(names[names.index(V07_NAMES[0]):names.index(V07_NAMES[0]) + 7], V07_NAMES)
         by_name = {d["name"]: d for d in definitions}
         for name in V07_NAMES:
             self.assertIs(by_name[name]["inputSchema"]["additionalProperties"], False, name)

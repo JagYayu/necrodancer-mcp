@@ -27,6 +27,7 @@ class ServerToolTests(unittest.TestCase):
         from necrodancer_mcp.v05_tools import NEW_TOOL_NAMES as V05_NEW_TOOL_NAMES
         from necrodancer_mcp.v06_tools import NEW_TOOL_NAMES as V06_NEW_TOOL_NAMES
         from necrodancer_mcp.v07_tools import NEW_TOOL_NAMES as V07_NEW_TOOL_NAMES
+        from necrodancer_mcp.v08_tools import NEW_TOOL_NAMES as V08_NEW_TOOL_NAMES
         definitions = _tool_definitions()
         names = [d["name"] for d in definitions]
         self.assertEqual(names, [
@@ -35,8 +36,8 @@ class ServerToolTests(unittest.TestCase):
             "nd_run_steps", "nd_get_settings", "nd_set_setting",
             "nd_plan_path", "nd_move_to", "nd_get_inventory",
             "nd_get_known_map",
-        ] + list(NEW_TOOL_NAMES) + list(V04_NEW_TOOL_NAMES) + list(V05_NEW_TOOL_NAMES) + list(V06_NEW_TOOL_NAMES) + list(V07_NEW_TOOL_NAMES))
-        self.assertEqual(len(definitions), 79)
+        ] + list(NEW_TOOL_NAMES) + list(V04_NEW_TOOL_NAMES) + list(V05_NEW_TOOL_NAMES) + list(V06_NEW_TOOL_NAMES) + list(V07_NEW_TOOL_NAMES) + list(V08_NEW_TOOL_NAMES))
+        self.assertEqual(len(definitions), 81)
         for definition in definitions[13:]:
             self.assertIs(definition["inputSchema"]["additionalProperties"], False)
             self.assertEqual(definition["annotations"]["readOnlyHint"], definition["name"] not in {"nd_skip_cutscene", "nd_set_local_coop_count", "nd_run_debug_command", "nd_set_character_soundtrack", "nd_menu_action", "nd_run_lua", "nd_scenario_spawn", "nd_scenario_goto_level", "nd_scenario_select_character", "nd_scenario_set_time_scale", "nd_reload_mod", "nd_trace_events"})

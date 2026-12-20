@@ -1,3 +1,16 @@
+## v1.1.0 — 2026-12-20
+
+### Added
+
+- Two read-only diagnostics: `nd_get_animation_contract` (entity sprite/frame contract from the live merged ECS prototype, maximum 1-based frameX/frameY from field-scoped animation data, required grid vs `gfx.getImageSize`) and `nd_validate_sprite_atlas` (bounded entity_type or substring query, pass/fail/unknown per type). Window-less release checks for the field-reported missing animation atlas bug.
+- Companion Skill release workflow (`references/release.md`, `scripts/release_check.py`): R0 freeze, R1 explicit 72×72 RGBA icon / 320×160 RGB banner, R2 AIGC metadata and exact warning prefix, R3 README split, R4 evidence matrix, R5 native mod.io upload/receipt gates.
+
+### Changed
+
+- `nd_get_errors` now treats `has_error` as authoritative; leftover records are exposed only as `stale_error_lines`, `stale_error_line_count`, `stale_execution_errors`, `stale_execution_error_count`, `stale_error_mods`, with `error_lines_stale` and `error_snapshot_source`. Current arrays are empty when has_error is false.
+- 81 `nd_*` tools (62 readOnlyHint), 113 tests, 67-line main.lua + 19 inert modules (20 Lua files). Docs updated to the single current tool reference.
+- Live 2026-12-20: Skeleton contract passes after a field-scoped scan fix (the first live pass counted `_ids`/`_defaults` metadata and returned false max 138); `validate_sprite_atlas` query Skeleton limit 100 = 27 types, 26 pass, 1 candidate Skeleton4 (unresolved lead, not confirmed base-game bug); Bat contract via real MCP, valid. Contract is static metadata only; timing/render remains unverified.
+
 ## v1.0.1 — 2026-12-19
 
 ### Added

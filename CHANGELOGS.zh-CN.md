@@ -1,3 +1,16 @@
+## v1.1.0 — 2026-12-20
+
+### 新增
+
+- 两个只读诊断：`nd_get_animation_contract`（从实时合并 ECS 原型读取 entity 的 sprite/frame 契约、字段限定扫描的 1-based frameX/frameY 最大值、所需行列，并用 `gfx.getImageSize` 验证）与 `nd_validate_sprite_atlas`（entity_type 或名称子串查询，逐类型 pass/fail/unknown）。针对反馈中动画图集过小的漏检。
+- 配套 Skill 发布流程（`references/release.md`、`scripts/release_check.py`）：R0 冻结、R1 显式 72×72 RGBA 图标 / 320×160 RGB banner、R2 AIGC 元数据与精确警告前缀、R3 README 分层、R4 证据矩阵、R5 原生 mod.io 上传/回执门槛。
+
+### 变更
+
+- `nd_get_errors` 以 `has_error` 为准：旧残留只放在 `stale_error_lines`、`stale_error_line_count`、`stale_execution_errors`、`stale_execution_error_count`、`stale_error_mods`，以及 `error_lines_stale` 和 `error_snapshot_source`；has_error 为 false 时当前数组为空。
+- 81 个 `nd_*` 工具（62 个 readOnlyHint）、113 个测试、67 行 main.lua + 19 个惰性模块（20 个 Lua 文件）。文档继续只保留中英各一份当前工具参考。
+- 实机 2026-12-20：字段限定扫描修复后 Skeleton 契约通过（首次实测误把 `_ids`/`_defaults` 元数据算成帧号，得到假最大值 138）；`validate_sprite_atlas` 查询 Skeleton 限 100 = 27 类型、26 通过、1 个候选 Skeleton4（未判定是否可达，不能说是确认的原版 bug）；Bat 契约经真实 MCP 调用通过。契约是静态元数据，时序/渲染尚未验证。
+
 ## v1.0.1 — 2026-12-19
 
 ### 新增
