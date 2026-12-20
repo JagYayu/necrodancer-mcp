@@ -24,7 +24,7 @@ class V05ViewAndDebugCommandContract(unittest.TestCase):
     def test_v05_surface_and_annotations(self):
         definitions = _tool_definitions()
         names = [d["name"] for d in definitions]
-        self.assertEqual(len(names), 81)
+        self.assertEqual(len(names), 84)
         self.assertNotIn("nd_use_bomb", names)
         self.assertEqual(tuple(v05_tools.NEW_TOOL_NAMES), tuple(V05_NAMES))
         start = names.index(V05_NAMES[0])

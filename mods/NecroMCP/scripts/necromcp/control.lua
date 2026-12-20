@@ -82,30 +82,54 @@ function M.new(ctx, protocol, readers, actions, state)
 		return setControlPending({ id = id, method = "resume", phase = "resume_wait_cooldown", playerID = playerID })
 	end
 
+	local function beatNow(playerID)
+		local ok, bm = pcall(beatmap.get, playerID)
+		if not ok or type(bm) ~= "table" or type(bm.getCurrentBeat) ~= "function" then return nil end
+		local okC, value = pcall(bm.getCurrentBeat)
+		if okC and type(value) == "number" then return value end
+		return nil
+	end
 	local function beginStep(id, params)
-		if type(params.direction) ~= "string" or STEP_ACTIONS[params.direction] == nil then
-			return respondError(id, "invalid_params", "direction must be exactly one of: up, down, left, right, wait"), id, "step", "invalid_params"
-		end
 		for key in pairs(params) do
-			if key ~= "direction" then
-				return respondError(id, "invalid_params", "step params accepts only direction"), id, "step", "invalid_params"
+			if key ~= "direction" and key ~= "action" and key ~= "action_id" then
+				return respondError(id, "invalid_params", "step accepts exactly one of direction, action or action_id"), id, "step", "invalid_params"
 			end
 		end
-		local playerID, code, message = controlRunContext()
-		if not playerID then
-			return respondError(id, code, message), id, "step", code
+		local present = 0
+		if params.direction ~= nil then present = present + 1 end
+		if params.action ~= nil then present = present + 1 end
+		if params.action_id ~= nil then present = present + 1 end
+		if present ~= 1 then
+			return respondError(id, "invalid_params", "step requires exactly one of direction, action or action_id"), id, "step", "invalid_params"
 		end
+		local actionID, actionName
+		if params.direction ~= nil then
+			if type(params.direction) ~= "string" or STEP_ACTIONS[params.direction] == nil then
+				return respondError(id, "invalid_params", "direction must be one of the direction/wait tokens"), id, "step", "invalid_params"
+			end
+			actionName = params.direction; actionID = STEP_ACTIONS[params.direction]
+		elseif params.action ~= nil then
+			if type(params.action) ~= "string" or actions.ACT_TOKENS[params.action] == nil then
+				return respondError(id, "invalid_params", "action must be one of the named Action tokens (including diagonals, wait, bomb, item_1, item_2, spell_1, spell_2, throw)"), id, "step", "invalid_params"
+			end
+			actionName = params.action; actionID = actions.ACT_TOKENS[params.action]
+		else
+			if not actions.isValidActionID(params.action_id) then
+				return respondError(id, "invalid_params", "action_id must be a registered Action.Direction or Action.Special value"), id, "step", "invalid_params"
+			end
+			actionID = params.action_id; actionName = actions.actionNameForID(actionID)
+		end
+		local playerID, code, message = controlRunContext()
+		if not playerID then return respondError(id, code, message), id, "step", code end
 		if not gameState.isPaused() then
 			return respondError(id, "not_paused", "step requires the game to be paused; call nd_pause first"), id, "step", "not_paused"
 		end
+		local okBefore, beforeState = pcall(readState)
+		if not okBefore then beforeState = nil end
 		return setControlPending({
-			id = id,
-			method = "step",
-			phase = "step_wait_unpause_cooldown",
-			playerID = playerID,
-			directionName = params.direction,
-			direction = STEP_ACTIONS[params.direction],
-			beforeLevel = currentLevel.getNumber(),
+			id = id, method = "step", phase = "step_wait_unpause_cooldown", playerID = playerID,
+			directionName = actionName, direction = actionID,
+			beforeLevel = currentLevel.getNumber(), beforeState = beforeState, beatBefore = beatNow(playerID),
 		})
 	end
 
@@ -204,6 +228,7 @@ function M.new(ctx, protocol, readers, actions, state)
 		if p.method == "run_steps" then
 			if p.child == nil then
 				local actionName = p.actions[p.index]
+				local okBefore, beforeState = pcall(readState)
 				p.child = {
 					id = p.id,
 					method = "step",
@@ -212,6 +237,8 @@ function M.new(ctx, protocol, readers, actions, state)
 					directionName = actionName,
 					direction = STEP_ACTIONS[actionName],
 					beforeLevel = currentLevel.getNumber(),
+					beforeState = okBefore and beforeState or nil,
+					beatBefore = beatNow(p.playerID),
 					deadline = timer.getGlobalTime() + CONTROL_TIMEOUT_SECONDS,
 				}
 			end
@@ -495,7 +522,14 @@ function M.new(ctx, protocol, readers, actions, state)
 					return respondError(p.id, "not_in_run", "run ended while the step action was pending"), "not_in_run"
 				end
 				if turn.getCurrentTurnID() > p.scheduledTurnID or currentLevel.getNumber() ~= p.beforeLevel then
-					p.final = { ok = true, result = { accepted = true, paused = true }, outcome = "accepted" }
+					local okAfter, afterState = pcall(readState)
+					local outcome = { action = p.directionName, action_id = p.direction, accepted = true, scheduled_turn_id = p.scheduledTurnID, observed_turn_id = turn.getCurrentTurnID(), before_state = p.beforeState, after_state = okAfter and afterState or nil, beat_before = p.beatBefore, beat_after = beatNow(p.playerID) }
+					if p.beforeState ~= nil and okAfter then
+						outcome.delta = { x = afterState.x - p.beforeState.x, y = afterState.y - p.beforeState.y, hp = afterState.hp - p.beforeState.hp, max_hp = afterState.max_hp - p.beforeState.max_hp }
+						outcome.position_changed = afterState.x ~= p.beforeState.x or afterState.y ~= p.beforeState.y or afterState.level_number ~= p.beforeState.level_number
+						outcome.hp_changed = afterState.hp ~= p.beforeState.hp
+					end
+					p.final = { ok = true, result = { accepted = true, paused = true, outcome = outcome }, outcome = "accepted" }
 					log("stage=control method=" .. p.method .. " id=" .. p.id .. " event=turn_observed turn=" .. tostring(turn.getCurrentTurnID()))
 					p.phase = "step_wait_repause_cooldown"
 					return nil

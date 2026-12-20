@@ -13,13 +13,14 @@ V08_NAMES = ["nd_get_animation_contract", "nd_validate_sprite_atlas"]
 
 
 class V08ContractTests(unittest.TestCase):
-    def test_81_tools_add_two_v08_read_only_diagnostics(self):
+    def test_84_tools_add_two_v08_read_only_diagnostics(self):
         definitions = _tool_definitions()
         names = [d["name"] for d in definitions]
-        self.assertEqual(len(names), 81)
-        self.assertEqual(len(set(names)), 81)
+        self.assertEqual(len(names), 84)
+        self.assertEqual(len(set(names)), 84)
         self.assertEqual(tuple(v08_tools.NEW_TOOL_NAMES), tuple(V08_NAMES))
-        self.assertEqual(names[-2:], V08_NAMES)
+        start = names.index(V08_NAMES[0])
+        self.assertEqual(names[start:start + 2], V08_NAMES)
         for name in V08_NAMES:
             d = definitions[names.index(name)]
             self.assertTrue(d["annotations"]["readOnlyHint"], name)

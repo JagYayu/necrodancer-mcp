@@ -15,6 +15,7 @@ function M.new(ctx)
 		return text:sub(1, limit)
 	end
 
+	local outputStats = nil
 	local function jsonSafe(value, depth, seen)
 		local kind = type(value)
 		if kind == "number" then
@@ -22,7 +23,16 @@ function M.new(ctx)
 			return tostring(value)
 		end
 		if kind == "boolean" or kind == "nil" then return value end
-		if kind == "string" then return clip(value, 4000) end
+		if kind == "string" then
+			local stat = outputStats
+			if stat == nil then return clip(value, 4000) end
+			stat.original_chars = stat.original_chars + #value
+			local n = math.min(#value, stat.remaining)
+			stat.remaining = stat.remaining - n
+			stat.returned_chars = stat.returned_chars + n
+			if n < #value then stat.truncated = true; stat.clipped_strings = stat.clipped_strings + 1 end
+			return value:sub(1, n)
+		end
 		if kind ~= "table" then return nil end
 		if (depth or 0) <= 0 then return "<table>" end
 		if seen[value] then return "<cycle>" end
@@ -38,11 +48,10 @@ function M.new(ctx)
 		seen[value] = nil
 		return out
 	end
-
 	local function runLua(params)
 		if stdModule == nil then return nil, "api_unavailable", "core.StandardLibrary is not available" end
 		for key in pairs(params) do
-			if key ~= "code" and key ~= "args" and key ~= "max_steps" then
+			if key ~= "code" and key ~= "args" and key ~= "max_steps" and key ~= "max_output_chars" then
 				return nil, "invalid_params", "run_lua accepts only code, optional args and optional max_steps"
 			end
 		end
@@ -59,6 +68,11 @@ function M.new(ctx)
 		if type(maxSteps) ~= "number" or maxSteps ~= math.floor(maxSteps) or maxSteps < 1000 or maxSteps > 50000000 then
 			return nil, "invalid_params", "max_steps must be an integer from 1000 to 50000000"
 		end
+		local maxOutput = params.max_output_chars
+		if maxOutput == nil then maxOutput = 64000 end
+		if type(maxOutput) ~= "number" or maxOutput ~= math.floor(maxOutput) or maxOutput < 256 or maxOutput > 2000000 then
+			return nil, "invalid_params", "max_output_chars must be an integer from 256 to 2000000"
+		end
 		local loader = stdModule.loadstring
 		if type(loader) ~= "function" then return nil, "api_unavailable", "StandardLibrary.loadstring is not available" end
 		local fn, loadError = loader(code, "=necromcp_run_lua")
@@ -69,6 +83,30 @@ function M.new(ctx)
 			local okEnv, envValue = pcall(stdModule.getfenv, fn)
 			if okEnv and type(envValue) == "table" then originalEnv = envValue end
 		end
+		local loadedModuleExports = nil
+		local function getLoadedModule(name)
+			if type(name) ~= "string" or #name < 1 or #name > 200 then return nil end
+			if loadedModuleExports == nil then
+				loadedModuleExports = {}
+				local okSL, scriptLoader = pcall(require, "core.ScriptLoader")
+				if okSL and type(scriptLoader) == "table" and type(stdModule.debug) == "table" and type(stdModule.debug.getupvalue) == "function" and type(scriptLoader.loadAll) == "function" then
+					for i = 1, 64 do
+						local upname, loadedScripts = stdModule.debug.getupvalue(scriptLoader.loadAll, i)
+						if upname == nil then break end
+						if upname == "loadedScripts" and type(loadedScripts) == "table" then
+							for scriptName, entry in pairs(loadedScripts) do
+								if type(scriptName) == "string" and type(entry) == "table" and entry.exports ~= nil then loadedModuleExports[scriptName] = entry.exports end
+							end
+							break
+						end
+					end
+				end
+			end
+			if loadedModuleExports[name] ~= nil then return loadedModuleExports[name] end
+			local loaded = stdModule.package and stdModule.package.loaded
+			if type(loaded) == "table" and type(loaded[name]) == "table" then return loaded[name] end
+			return nil
+		end
 		if originalEnv ~= nil and type(stdModule.setfenv) == "function" then
 			local env = {}
 			setmetatable(env, { __index = function(_, key)
@@ -77,6 +115,11 @@ function M.new(ctx)
 				return originalEnv[key]
 			end })
 			env.std = stdModule
+			env.get_module = getLoadedModule
+			if ctx.json ~= nil then
+				if type(ctx.json.encode) == "function" then env.json_encode = function(value) return ctx.json.encode(value) end end
+				if type(ctx.json.decode) == "function" then env.json_decode = function(text) return ctx.json.decode(text) end end
+			end
 			if type(originalEnv.require) == "function" then
 				env.require = function(name)
 					local loaded = stdModule.package and stdModule.package.loaded
@@ -115,10 +158,12 @@ function M.new(ctx)
 		end
 		local results = {}
 		local count = math.min(pack.n or 0, 16)
+		outputStats = { max = maxOutput, remaining = maxOutput, original_chars = 0, returned_chars = 0, truncated = false, clipped_strings = 0 }
 		for i = 1, count do
 			results[i] = { type = type(pack[i]), value = jsonSafe(pack[i], 4, {}) }
 		end
-		return { ok = true, stage = "done", result_count = pack.n or 0, returned = count, omitted_result_count = math.max(0, (pack.n or 0) - count), results = results, budget_exceeded = budgetExceeded, max_steps = maxSteps, elapsed_ms = elapsed }
+		local stats = outputStats; outputStats = nil
+		return { ok = true, stage = "done", result_count = pack.n or 0, returned = count, omitted_result_count = math.max(0, (pack.n or 0) - count), results = results, budget_exceeded = budgetExceeded, max_steps = maxSteps, elapsed_ms = elapsed, max_output_chars = maxOutput, output_chars = stats.original_chars, output_chars_returned = stats.returned_chars, output_truncated = stats.truncated, output_clipped_strings = stats.clipped_strings }
 	end
 
 	return { handlers = { run_lua = runLua } }

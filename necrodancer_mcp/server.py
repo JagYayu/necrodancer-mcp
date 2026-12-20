@@ -10,12 +10,14 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 import traceback
 from pathlib import Path
 from typing import Any, TextIO
 
 from . import __version__
+from .profiles import DEFAULT_PROFILE, PROFILE_ENV, PROFILE_NAMES, resolve_profile, visible_tool_names
 from .mailbox import (
     DEFAULT_TIMEOUT_MS,
     MailboxClient,
@@ -27,9 +29,9 @@ from .mailbox import (
 
 MCP_PROTOCOL_VERSION = "2025-06-18"
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
-ACT_DIRECTIONS = ("up", "down", "left", "right")
-ACT_TOKENS = ("up", "down", "left", "right", "wait", "bomb", "item_1", "item_2", "spell_1", "spell_2", "throw")
-STEP_TOKENS = ("up", "down", "left", "right", "wait")
+ACT_DIRECTIONS = ("up", "down", "left", "right", "up_right", "up_left", "down_left", "down_right")
+ACT_TOKENS = ("up", "down", "left", "right", "up_right", "up_left", "down_left", "down_right", "wait", "bomb", "item_1", "item_2", "spell_1", "spell_2", "throw")
+STEP_TOKENS = ("up", "down", "left", "right", "up_right", "up_left", "down_left", "down_right", "wait")
 RUN_STEPS_MAX = 16
 VIEW_RADIUS = 4
 VIEW_RADIUS_MIN = 1
@@ -43,6 +45,7 @@ from .v05_tools import TOOL_DEFINITIONS as V05_TOOL_DEFINITIONS, call_v05_tool, 
 from .v06_tools import TOOL_DEFINITIONS as V06_TOOL_DEFINITIONS, call_v06_tool, is_v06_tool
 from .v07_tools import TOOL_DEFINITIONS as V07_TOOL_DEFINITIONS, call_v07_tool, is_v07_tool
 from .v08_tools import TOOL_DEFINITIONS as V08_TOOL_DEFINITIONS, call_v08_tool, is_v08_tool
+from .v09_tools import TOOL_DEFINITIONS as V09_TOOL_DEFINITIONS, call_v09_tool, is_v09_tool
 
 SETTINGS_ALLOWLIST = ("music_volume", "sound_volume", "framerate_limit", "vsync")
 SETTINGS_WRITABLE = ("music_volume", "sound_volume", "vsync")
@@ -339,7 +342,7 @@ def _run_steps_problem(result: Any, actions: list[str]) -> str | None:
         if record.get("paused") is not True or not isinstance(record.get("accepted"), bool):
             return "run_steps step record needs accepted and paused:true"
         if record["accepted"] is True:
-            if set(record) != {"index", "action", "accepted", "paused"}:
+            if set(record) not in ({"index", "action", "accepted", "paused"}, {"index", "action", "accepted", "paused", "outcome"}) or ("outcome" in record and not isinstance(record.get("outcome"), dict)):
                 return "run_steps accepted record has unexpected fields"
             accepted_seen += 1
         else:
@@ -386,8 +389,8 @@ def _get_state_tool_definition() -> dict[str, Any]:
     }
 
 
-def _tool_definitions() -> list[dict[str, Any]]:
-    return [
+def _tool_definitions(profile: str = "full") -> list[dict[str, Any]]:
+    definitions = [
         _get_state_tool_definition(),
         _act_tool_definition(),
         _pause_tool_definition(),
@@ -407,7 +410,13 @@ def _tool_definitions() -> list[dict[str, Any]]:
         *V06_TOOL_DEFINITIONS,
         *V07_TOOL_DEFINITIONS,
         *V08_TOOL_DEFINITIONS,
+        *V09_TOOL_DEFINITIONS,
     ]
+    wanted = visible_tool_names(profile)
+    if wanted is None:
+        return definitions
+    allowed = set(wanted)
+    return [definition for definition in definitions if definition.get("name") in allowed]
 
 
 def _act_tool_definition() -> dict[str, Any]:
@@ -497,25 +506,27 @@ def _resume_tool_definition() -> dict[str, Any]:
 def _step_tool_definition() -> dict[str, Any]:
     return {
         "name": "nd_step",
-        "title": "Take one pause-safe NecroDancer step",
+        "title": "Take one pause-safe NecroDancer action step",
         "description": (
-            "Requires an already paused local single-player run. Unpause via normal "
-            "state control, submit exactly one direction through Input.add, wait for "
-            "the normal turn to process, and re-pause before returning. Success is "
-            "{accepted:true,paused:true}; a rejected input returns accepted:false, "
-            "reason input_rejected, paused:true. Call nd_get_state "
-            "afterward. Never writes position, health, enemies, or turn state."
+            "Requires an already paused local single-player run. Accepts exactly one of "
+            "direction (eight directions plus wait), action (named Action token, including "
+            "diagonals, special item/spell/bomb/throw tokens) or action_id (integer Direction/Special "
+            "value, e.g. from nd_list_enum). Unpauses via normal state control, submits one "
+            "gameInput.add, waits for the normal turn and re-pauses before returning. "
+            "Success is {accepted:true,paused:true,outcome:{...}}; outcome carries the action, "
+            "scheduled and observed turn ids, before/after light state and numeric hp/position deltas. "
+            "It is a state delta, not a guarantee of the game's internal Action.Result enum. "
+            "A rejected input returns accepted:false, reason input_rejected, paused:true. "
+            "Never writes position, health, enemies, or turn state directly."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
-                "direction": {
-                    "type": "string",
-                    "enum": list(STEP_TOKENS),
-                    "description": "One lowercase direction or wait.",
-                }
+                "direction": {"type": "string", "enum": list(STEP_TOKENS), "description": "Legacy direction/ wait token (now also diagonals)."},
+                "action": {"type": "string", "enum": list(ACT_TOKENS), "description": "Named Action token including diagonals and Special tokens."},
+                "action_id": {"type": "integer", "description": "Registered Action.Direction or Action.Special value from nd_list_enums/nd_get_enum (validated in-game)."},
             },
-            "required": ["direction"],
+            "anyOf": [{"required": ["direction"]}, {"required": ["action"]}, {"required": ["action_id"]}],
             "additionalProperties": False,
         },
         "annotations": {
@@ -525,7 +536,6 @@ def _step_tool_definition() -> dict[str, Any]:
             "openWorldHint": False,
         },
     }
-
 
 def _get_view_tool_definition() -> dict[str, Any]:
     return {
@@ -565,7 +575,7 @@ def _run_steps_tool_definition() -> dict[str, Any]:
         "description": (
             "Requires a paused local single-player run. Runs 1-16 token sequence "
             "steps from the same pause-safe state machine as nd_step: "
-            "up, down, left, right or wait. It submits at most one normal Input.add "
+            "up, down, left, right, diagonals or wait. It submits at most one normal Input.add "
             "per token, stops at the first rejection/error, does not retry, and "
             "leaves the game paused with a fresh final_state. Returns requested, "
             "attempted, completed, stopped (plus stopped_at when stopped), per-step "
@@ -764,8 +774,10 @@ def _get_known_map_tool_definition() -> dict[str, Any]:
 class McpStdioServer:
     """Synchronous, one-request-at-a-time MCP JSON-RPC server."""
 
-    def __init__(self, mailbox: MailboxClient, in_stream: TextIO | None = None, out_stream: TextIO | None = None):
+    def __init__(self, mailbox: MailboxClient, in_stream: TextIO | None = None, out_stream: TextIO | None = None, profile: str = "full"):
+        visible_tool_names(profile)
         self.mailbox = mailbox
+        self.profile = profile
         self.ledger = ExplorationLedger()
         self.in_stream = in_stream or sys.stdin
         self.out_stream = out_stream or sys.stdout
@@ -839,7 +851,9 @@ class McpStdioServer:
                     "serverInfo": {"name": "necrodancer-mcp", "version": __version__},
                     "instructions": (
                         "NecroDancer local single-player bridge. Call nd_get_state "
-                        "to read the game; a tool result with isError=true is a failure."
+                        "to read the game; a tool result with isError=true is a failure. "
+                        f"Active tool profile: {self.profile}. "
+                        + ("All 84 tools are visible." if self.profile == "full" else "Use --profile full for the full 84-tool surface when a needed tool is not listed.")
                     ),
                 },
             )
@@ -848,7 +862,7 @@ class McpStdioServer:
             return self._success_response(request_id, {})
 
         if method == "tools/list":
-            return self._success_response(request_id, {"tools": _tool_definitions()})
+            return self._success_response(request_id, {"tools": _tool_definitions(self.profile)})
 
         if method == "tools/call":
             name = params.get("name")
@@ -859,6 +873,12 @@ class McpStdioServer:
                 arguments = {}
             if not isinstance(arguments, dict):
                 return self._error_response(request_id, -32602, "Invalid params: arguments must be an object")
+            wanted = visible_tool_names(self.profile)
+            if wanted is not None and name not in wanted:
+                return self._error_response(
+                    request_id, -32602,
+                    f"Unknown tool for active profile {self.profile}: {name}. Use --profile full to expose all 84 tools.",
+                )
             if name == "nd_get_state":
                 return self._success_response(request_id, self._call_get_state(arguments))
             if name == "nd_act":
@@ -897,6 +917,8 @@ class McpStdioServer:
                 return self._success_response(request_id, call_v07_tool(self, name, arguments))
             if is_v08_tool(name):
                 return self._success_response(request_id, call_v08_tool(self, name, arguments))
+            if is_v09_tool(name):
+                return self._success_response(request_id, call_v09_tool(self, name, arguments))
             return self._error_response(request_id, -32602, f"Unknown tool: {name}")
 
         return self._error_response(request_id, -32601, f"Method not found: {method}")
@@ -946,34 +968,26 @@ class McpStdioServer:
         return _tool_content(_json_dumps(result), structured=result)
 
     def _call_step(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        if set(arguments) != {"direction"}:
-            return _tool_content(
-                "invalid_arguments: nd_step requires exactly one field, direction (up, down, left, right, or wait)",
-                is_error=True,
-            )
-        direction = arguments["direction"]
-        if not isinstance(direction, str) or direction not in STEP_TOKENS:
-            return _tool_content(
-                "invalid_direction: direction must be exactly one of: up, down, left, right, wait",
-                is_error=True,
-            )
-        result, error = self._bridge_call("step", {"direction": direction})
+        allowed = {"direction", "action", "action_id"}
+        if not set(arguments) <= allowed or len(arguments) != 1:
+            return _tool_content("invalid_arguments: nd_step requires exactly one of direction, action or action_id", is_error=True)
+        if "direction" in arguments and (not isinstance(arguments["direction"], str) or arguments["direction"] not in STEP_TOKENS):
+            return _tool_content("invalid_direction: direction must be exactly one of: " + ", ".join(STEP_TOKENS), is_error=True)
+        if "action" in arguments and (not isinstance(arguments["action"], str) or arguments["action"] not in ACT_TOKENS):
+            return _tool_content("invalid_action: action must be exactly one of: " + ", ".join(ACT_TOKENS), is_error=True)
+        if "action_id" in arguments and (isinstance(arguments["action_id"], bool) or not _is_int(arguments["action_id"])):
+            return _tool_content("invalid_action_id: action_id must be an integer Action.Direction or Action.Special value", is_error=True)
+        result, error = self._bridge_call("step", dict(arguments))
         if error is not None:
             return error
         if not isinstance(result, dict) or not isinstance(result.get("accepted"), bool) or result.get("paused") is not True:
-            return _tool_content(
-                "mailbox protocol error: step result needs boolean accepted and paused: true",
-                is_error=True,
-            )
+            return _tool_content("mailbox protocol error: step result needs boolean accepted and paused: true", is_error=True)
         if result["accepted"] is True:
-            valid = set(result) == {"accepted", "paused"}
+            valid = set(result) == {"accepted", "paused"} or (set(result) == {"accepted", "paused", "outcome"} and isinstance(result.get("outcome"), dict))
         else:
             valid = set(result) == {"accepted", "paused", "reason"} and result.get("reason") in {"input_rejected"}
         if not valid:
-            return _tool_content(
-                "mailbox protocol error: step result has an unexpected shape",
-                is_error=True,
-            )
+            return _tool_content("mailbox protocol error: step result has an unexpected shape", is_error=True)
         return _tool_content(_json_dumps(result), structured=result)
 
     def _read_view_snapshot(self, radius: int = VIEW_RADIUS) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
@@ -1264,4 +1278,88 @@ class McpStdioServer:
         return _tool_content(_json_dumps(result), structured=result)
 
 
+def _positive_int(value: str) -> int:
+    number = int(value)
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return number
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="necrodancer-mcp",
+        description="Stdio MCP server for the NecroDancer local single-player file mailbox bridge.",
+    )
+    parser.add_argument(
+        "--mailbox-dir",
+        type=Path,
+        default=None,
+        help="mailbox directory (default: %%LOCALAPPDATA%%\\NecroDancer\\NecroMCP)",
+    )
+    parser.add_argument(
+        "--timeout-ms",
+        type=_positive_int,
+        default=DEFAULT_TIMEOUT_MS,
+        help="per-call wait for a matching game response (default: 1000 ms)",
+    )
+    parser.add_argument(
+        "--profile",
+        choices=PROFILE_NAMES,
+        default=None,
+        help=(
+            "tool-list profile (default: standard = 50 tools, minimal = 23, full = 84). "
+            "Also read from NECRODANCER_MCP_PROFILE when omitted."
+        ),
+    )
+    parser.add_argument(
+        "--list-profiles",
+        action="store_true",
+        help="print the available profiles and their visible tool counts, then exit",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+
+    if args.list_profiles:
+        for profile_name in PROFILE_NAMES:
+            marker = " (default)" if profile_name == DEFAULT_PROFILE else ""
+            print(f"{profile_name}: {len(_tool_definitions(profile_name))} tools{marker}")
+        return 0
+
+    requested_profile = args.profile if args.profile is not None else os.environ.get(PROFILE_ENV)
+    try:
+        profile = resolve_profile(requested_profile)
+    except ValueError as exc:
+        print(f"[necrodancer-mcp] {exc}", file=sys.stderr, flush=True)
+        return 2
+
+    # JSON-RPC stdio is UTF-8 newline-delimited regardless of the Windows code page.
+    for stream in (sys.stdin, sys.stdout):
+        try:
+            stream.reconfigure(encoding="utf-8", newline="\n")
+        except (AttributeError, ValueError):
+            pass
+
+    mailbox_dir = args.mailbox_dir if args.mailbox_dir is not None else default_mailbox_dir()
+    mailbox = MailboxClient(mailbox_dir, args.timeout_ms)
+    try:
+        mailbox.cleanup_stale()
+    except OSError as exc:
+        print(f"[necrodancer-mcp] startup cleanup failed: {exc}", file=sys.stderr, flush=True)
+        return 2
+    print(
+        f"[necrodancer-mcp] ready mailbox={mailbox_dir} timeout_ms={args.timeout_ms} profile={profile} "
+        f"tools={len(_tool_definitions(profile))}",
+        file=sys.stderr,
+        flush=True,
+    )
+
+    McpStdioServer(mailbox, profile=profile).serve()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
 

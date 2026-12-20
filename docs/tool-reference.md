@@ -1,6 +1,6 @@
 # NecroMCP tool reference
 
-This is the single maintained reference for all **81** current `nd_*` MCP tools. Tool descriptions, argument names and annotations below are generated from the live `necrodancer_mcp` tool registry; the Lua / mailbox ground truth is in [the mailbox protocol](mailbox-protocol.md). Update this file in the same change whenever a tool contract changes. Release history lives only in [CHANGELOGS.md](../CHANGELOGS.md).
+This is the single maintained reference for all **84** current `nd_*` MCP tools. The CLI default profile `standard` advertises 50 of them; `minimal` advertises 23 and `full` advertises all 84. Profile selection is described in the [README](../README.md#tool-profiles--50-tools-by-default). Tools outside the active profile are rejected by `tools/call`. Tool descriptions, argument names and annotations below are generated from the live `necrodancer_mcp` tool registry; the Lua / mailbox ground truth is in [the mailbox protocol](mailbox-protocol.md). Update this file in the same change whenever a tool contract changes. Release history lives only in [CHANGELOGS.md](../CHANGELOGS.md).
 
 > Scope: local single-player only. Tested game snapshot v4.2.1-b5713 / Synchrony 4.2.1. Read-only means no game state is changed; state-changing tools are called out below. ⚠ marks tools that deserve extra care. The full surface requires the 15 privileged modules listed in the [README Runtime permissions](../README.md) section; all live evidence was collected with a wildcard whitelist, not a stock config.
 
@@ -41,12 +41,14 @@ Resume a paused local single-player run through NecroDancer's normal state-contr
 
 _Annotations: readOnlyHint=false, destructiveHint=false, idempotentHint=true, openWorldHint=false._
 
-### `nd_step` — Take one pause-safe NecroDancer step
+### `nd_step` — Take one pause-safe NecroDancer action step
 
-Requires an already paused local single-player run. Unpause via normal state control, submit exactly one direction through Input.add, wait for the normal turn to process, and re-pause before returning. Success is {accepted:true,paused:true}; a rejected input returns accepted:false, reason input_rejected, paused:true. Call nd_get_state afterward. Never writes position, health, enemies, or turn state.
+Requires an already paused local single-player run. Accepts exactly one of direction (eight directions plus wait), action (named Action token, including diagonals, special item/spell/bomb/throw tokens) or action_id (integer Direction/Special value, e.g. from nd_list_enum). Unpauses via normal state control, submits one gameInput.add, waits for the normal turn and re-pauses before returning. Success is {accepted:true,paused:true,outcome:{...}}; outcome carries the action, scheduled and observed turn ids, before/after light state and numeric hp/position deltas. It is a state delta, not a guarantee of the game's internal Action.Result enum. A rejected input returns accepted:false, reason input_rejected, paused:true. Never writes position, health, enemies, or turn state directly.
 
 **Arguments:**
-- `direction` (string, required) — One lowercase direction or wait.
+- `direction` (string, optional) — Legacy direction/ wait token (now also diagonals).
+- `action` (string, optional) — Named Action token including diagonals and Special tokens.
+- `action_id` (integer, optional) — Registered Action.Direction or Action.Special value from nd_list_enums/nd_get_enum (validated in-game).
 
 _Annotations: readOnlyHint=false, destructiveHint=true, idempotentHint=false, openWorldHint=false._
 
@@ -62,7 +64,7 @@ _Annotations: readOnlyHint=true, destructiveHint=false, idempotentHint=true, ope
 
 ### `nd_run_steps` — Run a short pause-safe NecroDancer step sequence
 
-Requires a paused local single-player run. Runs 1-16 token sequence steps from the same pause-safe state machine as nd_step: up, down, left, right or wait. It submits at most one normal Input.add per token, stops at the first rejection/error, does not retry, and leaves the game paused with a fresh final_state. Returns requested, attempted, completed, stopped (plus stopped_at when stopped), per-step results, and final_state. Accepted input does not by itself guarantee a move. Never writes game fields directly.
+Requires a paused local single-player run. Runs 1-16 token sequence steps from the same pause-safe state machine as nd_step: up, down, left, right, diagonals or wait. It submits at most one normal Input.add per token, stops at the first rejection/error, does not retry, and leaves the game paused with a fresh final_state. Returns requested, attempted, completed, stopped (plus stopped_at when stopped), per-step results, and final_state. Accepted input does not by itself guarantee a move. Never writes game fields directly.
 
 **Arguments:**
 - `actions` (array, required) — 1-16 lowercase step tokens in execution order.
@@ -83,7 +85,7 @@ Set one of the explicit allowlisted user settings using the game's settings API 
 
 **Arguments:**
 - `name` (string, required) — 
-- `value` (any, required) — A finite number in [0,1] on the 0.05 grid for music_volume/sound_volume, or a JSON boolean for vsync.
+- `value` (number|boolean, required) — A finite number in [0,1] on the 0.05 grid for music_volume/sound_volume, or a JSON boolean for vsync.
 
 _Annotations: readOnlyHint=false, destructiveHint=false, idempotentHint=true, openWorldHint=false._
 
@@ -122,6 +124,7 @@ Read-only server-local memory, no mailbox call. Returns tiles and counts accumul
 **Arguments:** none.
 
 _Annotations: readOnlyHint=true, destructiveHint=false, idempotentHint=true, openWorldHint=false._
+
 
 ## API-family tools — music, session, stats, mods and world data (27)
 
@@ -362,6 +365,7 @@ Read-only. scope pending (default), decisive or final; absent summary returns {a
 
 _Annotations: readOnlyHint=true, destructiveHint=false, idempotentHint=true, openWorldHint=false._
 
+
 ## Read-only diagnostics (9)
 
 ### `nd_get_debug_state` — Read debug/error gates and counters
@@ -438,6 +442,7 @@ Read the tail of the game log via the read-only system.debug.DebugUtilities.getL
 
 _Annotations: readOnlyHint=true, destructiveHint=false, idempotentHint=true, openWorldHint=false._
 
+
 ## DebugCommand tools (gated, state-changing) (2)
 
 ### `nd_list_debug_commands` — List registered NecroDancer DebugCommands
@@ -457,6 +462,7 @@ Run one command from necro.debug.DebugCommands.commands by name with an optional
 - `args` (array, optional) — Optional positional arguments passed unchanged to the command.
 
 _Annotations: readOnlyHint=false, destructiveHint=true, idempotentHint=false, openWorldHint=false._
+
 
 ## Entity/schema, tile, enum, menu, soundtrack, errors and Lua tools (21)
 
@@ -573,7 +579,7 @@ Change the soundtrack artist for one playable character through the same soundtr
 
 **Arguments:**
 - `character` (string, required) — Playable character type from nd_list_soundtracks.
-- `artist_id` (integer,null, required) — Artist id from nd_list_soundtracks, or 0/null to clear.
+- `artist_id` (integer|null, required) — Artist id from nd_list_soundtracks, or 0/null to clear.
 
 _Annotations: readOnlyHint=false, destructiveHint=false, idempotentHint=true, openWorldHint=false._
 
@@ -654,7 +660,7 @@ _Annotations: readOnlyHint=true, destructiveHint=false, idempotentHint=true, ope
 
 **Arguments:**
 - `action` (string, required) — 
-- `id` (string,number, optional) — For select: entry id from nd_get_menu.
+- `id` (string|number, optional) — For select: entry id from nd_get_menu.
 - `index` (integer, optional) — For select: 1-based entry index from nd_get_menu.
 
 _Annotations: readOnlyHint=false, destructiveHint=true, idempotentHint=false, openWorldHint=false._
@@ -669,6 +675,7 @@ _Annotations: readOnlyHint=false, destructiveHint=true, idempotentHint=false, op
 - `max_steps` (integer, optional) — Instruction budget (VM hook); default 2000000.
 
 _Annotations: readOnlyHint=false, destructiveHint=true, idempotentHint=false, openWorldHint=false._
+
 
 ## Scenario, reload and event-trace tools (7)
 
@@ -742,6 +749,7 @@ Observe synchronous event handlers without screenshots. action=start wraps the s
 
 _Annotations: readOnlyHint=false, destructiveHint=false, idempotentHint=false, openWorldHint=false._
 
+
 ## Animation/sprite contract diagnostics (2)
 
 ### `nd_get_animation_contract` — Read one entity type's sprite and animation frame contract
@@ -765,6 +773,42 @@ Read-only batch form for animation-asset validation. Pass exactly one of entity_
 
 _Annotations: readOnlyHint=true, destructiveHint=false, idempotentHint=true, openWorldHint=false._
 
+
+## Snapshot, scenario fixtures and outcome tools (3)
+
+### `nd_get_snapshot` — Read a trimmed full-run snapshot with explicit pagination
+
+Read-only schema_version=necromcp.snapshot.v1 fine-grained snapshot for the active local run. Sections: run (run_id, seed, level_seed, mode_id, level/floor/zone, current_turn_id, beat_counter, paused), player, actors (all live entities with position sorted by id: hp/facing/beat counters plus bounded scalar fields for common state components: ai, aggro, actionDelay, autoCast, charge, grab, apparition, stun, visibility, hasMoved), tiles, and vision. Default returns all sections; include chooses a subset. All coordinates are tile coordinates (+x right, +y down). actor_offset/actor_limit and tile_offset/tile_limit page the large arrays. actor_query filters actor type_name substring (case-insensitive); actor_components selects actor ECS components to read. Missing components are simply omitted (never an error); use nd_get_entity for exact per-component null/errors. This is NOT perception-gated; unlike nd_get_view it reads the whole level.
+
+**Arguments:**
+- `include` (array, optional) — Optional non-empty subset of snapshot sections. Default: all five.
+- `actor_offset` (integer, optional) — Zero-based actor offset (default 0).
+- `actor_limit` (integer, optional) — Maximum actors returned (0-500, default 200).
+- `tile_offset` (integer, optional) — Zero-based tile offset in row-major order (default 0).
+- `tile_limit` (integer, optional) — Maximum tiles returned (0-1200, default 300).
+- `actor_query` (string, optional) — Optional case-insensitive substring filter on type_name.
+- `actor_components` (array, optional) — Optional ECS component names to read as scalar fields for each actor (default is a curated state set).
+
+_Annotations: readOnlyHint=true, destructiveHint=false, idempotentHint=true, openWorldHint=false._
+
+### `nd_scenario_apply` — Validate then apply a bounded in-memory scenario fixture
+
+⚠ State-changing debug/scenario helper (no leaderboard or save safety). Requires an active local run and paused state. operations is a non-empty array of 1-128 objects. Supported ops: clear_ai {op, optional type_name} deletes non-player entities with the ai component; delete_entity {id}; spawn_entity {type_name,x,y} absolute tile via Object.spawn; set_actor {id,hp?,max_hp?,facing?,aggro?,revealed?}; set_component {id,component,field,value} for a schema-known scalar field; set_tile {x,y,tile_name} via tile.setType. ALL operations are validated before any mutation (dry_run:true only validates). Operations are checked against the initial state; they cannot reference an entity id created by an earlier spawn. Validation failure leaves state untouched. Runtime errors during apply are returned as internal_error with partial count; no rollback is promised. Returns before/after compact summaries and applied details.
+
+**Arguments:**
+- `operations` (array, required) — Operations applied in order after full validation. See description for allowed op fields.
+- `dry_run` (boolean, optional) — If true validate and summarize only; default false.
+
+_Annotations: readOnlyHint=false, destructiveHint=true, idempotentHint=false, openWorldHint=false._
+
+### `nd_scenario_reset_run` — Schedule an in-place run restart using the current options
+
+⚠ State-changing debug helper. Requires a paused local single-player run. Calls the game's GameSession.restart(0) with the current run options (no seed/character override); the restart is scheduled asynchronously and this returns before it completes. Poll nd_get_state until in_run is true with a fresh low current_turn_id. Dies/losses or external state may change. No arguments.
+
+**Arguments:** none.
+
+_Annotations: readOnlyHint=false, destructiveHint=true, idempotentHint=false, openWorldHint=false._
+
 ## Live-evidence boundary
 
 The earlier 51-tool surface is covered in CHANGELOGS and the skill reference. In the v0.6 pass all 21 added tools were called at least once live; in the v0.7 pass the additions were exercised in a paused local single-player run: enum list/get returned accepted_names and preview_values for `Action.Special` and 18 values; event-handler listing filtered `tick` to the one `NecroMCP_necromcpMailboxPoll` handler (82 total); scenario timeScale 1→2→1, spawn Bat (87→88 entities), goto level 2→1 and select_character Melody all executed (select_character changes the lobby’s next-run selection only, not the active Cadence); `nd_trace_events` start/read/since_seq/limit/clear/stop worked with a 20-record ring (dropped counter increased), restored one wrapper and stopped sequence growth. `nd_reload_mod {name:"NecroMCP"}` successfully unmounted and remounted v0.7.0 via the game’s load path; the reply is followed by a confirming nd_get_mod_load_report. Profiler-active, active-replay, malformed platform data and rare branches remain unit/source-reviewed only.
@@ -772,5 +816,7 @@ The earlier 51-tool surface is covered in CHANGELOGS and the skill reference. In
 The v0.8 pass live-called both read-only animation diagnostics on the paused local single-player game. nd_get_animation_contract on Skeleton returned validation_status pass after the field-scoped fix (tellAnimation frames 5–8; max_frame_x=8 from clips, required_width=192, 384×56 texture, 16×2 cells; sprite_sheet frame_x=1 frame_y=1). A 27-type Skeleton-family nd_validate_sprite_atlas query returned 26 pass and one conservative candidate failure: Skeleton4 (texture 192×50 gives 8×2 cells; scanned clips need 12×2 / 288×50). Whether that extra clip is reachable in normal play is unresolved and is a lead to investigate, not a confirmed base-game bug. The first live call counted prototype metadata _ids/_defaults as frame values (a false 138); the module was fixed to read only schema fields and to skip underscore keys, then reloaded. The contract is a static metadata check: animation timing, directional rows and visual results remain unverified. nd_get_errors now returns active error_lines/execution_errors only when has_error is true; leftover arrays are separately named stale_error_lines/stale_execution_errors/stale_error_mods and error_lines_stale flags them.
 
 
+
+v1.2 live pass (2026-12-21, paused local Bard AllZones run): nd_get_snapshot returned schema_version necromcp.snapshot.v1, 105 actors, bounds 44×40 / 1760 tiles, vision counts (57 visible / 784 lit / 57 both), run_id, seed 1495066460, level_number 1, current_turn_id 2, paused true; include subsets, actor_limit/offset, tile_limit and actor_query worked, and actor_components [health] returned a health map for Bard. actor_count is all positioned actors and actors_pagination.total is the filtered total. A live call initially rejected the default list because guessed components hasActed/canAct do not exist; removing them fixed the default (empty components can serialize as []). nd_scenario_apply dry_run validated one spawn without changing the Bat count; real spawn made Bat id108 at (1,0) (actors 105→106), a two-op call with an invalid delete failed validation without spawning (count stayed 106), delete_entity 108 restored 105. nd_scenario_reset_run returned restart_scheduled then get_state showed turn 2, x0, hp4; then paused. nd_step action wait/right and action_id 1 returned outcome deltas (x0→1 on right) and paused; empty args were rejected. nd_scenario_apply was also invoked through the real stdio MCP server layer. nd_run_lua with max_output_chars 256 on a 500-char return gave output_chars 500 / output_chars_returned 256 / output_truncated true; get_module("necro.game.system.Action") returned a table and json_encode returned a string. Beat counters were 0 for Bard (rhythm ignored), one live observation; Action.Result/requeue/missed-flag are NOT in outcome. The behavior is live-tested but P1 feedback items (wait_until, error handler cleanup, mailbox queue, snapshot restore) remain unimplemented.
 
 See [the agent playbook](agent-playbook.md) for the safe operating loop, and [the mailbox protocol](mailbox-protocol.md) for raw method contracts.

@@ -1,3 +1,32 @@
+## v1.3.0 — 2026-12-21
+
+### Added
+
+- **Named MCP tool profiles.** The CLI default `standard` profile advertises exactly 50 of the 84 `nd_*` definitions in `tools/list`; `minimal` exposes 23 essentials; `full` is the explicit opt-in for all 84. Select with `--profile minimal|standard|full` or `NECRODANCER_MCP_PROFILE`; `--list-profiles` prints counts. A tool outside the active profile is rejected by `tools/call` with a `--profile full` hint. Profiles live in `necrodancer_mcp/profiles.py`.
+- Restored the stdio CLI entry point (`build_parser` / `main` were missing since v0.6.0): `python -m necrodancer_mcp --help` and the console script work again. This release also publishes all pending v1.2.0 snapshot/scenario/outcome work.
+
+### Changed
+
+- Tests 118 → 123 (new profile, filtering, hidden-call and CLI tests); tool registry unchanged at 84 (63 readOnlyHint); 70-line main.lua + 20 inert modules (21 Lua files).
+- README, agent playbooks and the single tool reference document the 50-tool default and the minimal/full alternatives.
+
+## v1.2.0 — 2026-12-21
+
+### Added
+
+- **`nd_get_snapshot`** (read-only, schema version `necromcp.snapshot.v1`): a trimmed, paginated full-run snapshot with selectable sections `run`, `player`, `actors`, `tiles`, `vision`; independent actor/tile offsets and limits (500/1200 caps), case-insensitive actor type filter, and requested ECS components. It deliberately reads the whole level (not perception-gated) and is different from the bounded local `nd_get_view`.
+- **`nd_scenario_apply`** (⚠ state-changing): validate-first batch of 1–128 in-memory fixture operations — `clear_ai`, `delete_entity`, `spawn_entity`, `set_actor`, `set_component`, `set_tile`; `dry_run:true` only validates. Validation failure leaves state untouched; runtime errors during apply report the partial count and promise no rollback.
+- **`nd_scenario_reset_run`**: schedules a fresh run via the game's own restart path with current run options (no seed/character override); returns `restart_scheduled` and needs polling.
+- **`nd_step`** now accepts an `action` token or `action_id` as well as a direction and can attach one concise `outcome`: before/after state, scheduled/observed turn ids, beat counter, dx/dy/HP deltas and position_changed/hp_changed. This is observed before/after state — it does not expose the game's per-action Result enum.
+- **15 named action tokens**: eight directions, wait, bomb, item_1, item_2, spell_1, spell_2, throw. `nd_act` and `nd_step` accept validated numeric `action_id` values from the game's Direction or Special enums (use `nd_list_enums`/`nd_list_custom_actions` first).
+- **`nd_run_lua` output bounds** (`max_output_chars`, default 20000, range 256–2000000) with honest `output_truncated`/`output_chars`/`output_chars_returned`/`output_clipped_strings` metadata, plus `get_module(name)` and `json_encode(value)` helpers inside the chunk environment.
+- Live 2026-12-21 (Bard, AllZones level 1 seed 1495066460): 105-actor/1760-tile snapshot paging; scenario spawn/delete + an atomic validation failure; reset_run → turn 2; right/wait/action_id steps with outcome; output truncation; get_module/json_encode.
+
+### Changed
+
+- **84 `nd_*` tools (63 readOnlyHint), 118 tests, 70-line main.lua + 20 inert modules (21 Lua files).** The v1.2 additions remain local-only until published.
+- Outcome is a before/after observation only; wait_until, script-handler cleanup, mailbox queues, snapshot restore and a richer action-result contract remain deferred.
+
 ## v1.1.0 — 2026-12-20
 
 ### Added

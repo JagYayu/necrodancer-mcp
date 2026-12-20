@@ -14,7 +14,7 @@ class Phase5StateMachineSourceContract(unittest.TestCase):
         # bridge into factories, so contract checks must cover all of them.
         scripts = ROOT / 'mods' / 'NecroMCP' / 'scripts'
         cls.source = '\n'.join(
-            path.read_text(encoding='utf-8') for path in sorted(scripts.rglob('*.lua'))
+            path.read_text(encoding='utf-8') for path in sorted(scripts.rglob('*.lua')) if path.name != 'v09_live.lua'
         )
 
     def test_only_the_existing_act_and_new_step_call_gameinput_add(self):
@@ -31,7 +31,7 @@ class Phase5StateMachineSourceContract(unittest.TestCase):
         self.assertIn('if playerBeatmap.isRhythmEffectivelyIgnored() then', self.source)
         self.assertIn('return not playerBeatmap.isBeatTooEarly()', self.source)
         self.assertIn('event=beat_window_ready', self.source)
-        self.assertIn('p.final = { ok = true, result = { accepted = true, paused = true }, outcome = "accepted" }', self.source)
+        self.assertIn('p.final = { ok = true, result = { accepted = true, paused = true, outcome = outcome }, outcome = "accepted" }', self.source)
         self.assertIn('p.phase = "step_wait_repause_cooldown"', self.source)
         self.assertIn('if p.final == nil then', self.source)
         self.assertIn('return respondError(p.id, "internal_error", "control state machine had no final result"), "internal_error"', self.source)

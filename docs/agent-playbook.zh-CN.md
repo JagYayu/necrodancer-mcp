@@ -2,12 +2,14 @@
 
 **简体中文** · [English](agent-playbook.md) · [README](../README.md) · [邮箱协议](mailbox-protocol.zh-CN.md)
 
-这是给使用已交付 README 和协议的 agent 的简短操作清单。先读 [README](../README.zh-CN.md) 了解安装、白名单前提与 81 个工具的参考（13 核心 + 27 个 API 家族工具 + 9 个只读诊断 + 2 个 DebugCommand 工具 + 21 个 schema/世界/菜单/原声带/Lua 工具 + 7 个场景/重载/事件追踪工具 + 2 个动画契约诊断工具）。参数细节见 [API 家族工具](tool-reference.zh-CN.md)、[只读诊断](tool-reference.zh-CN.md) 与 [视图、动作及 DebugCommand 参考](tool-reference.zh-CN.md)；下面只是短规则。
+这是给使用已交付 README 和协议的 agent 的简短操作清单。先读 [README](../README.zh-CN.md) 了解安装、白名单前提与 84 个工具的参考（13 核心 + 27 个 API 家族工具 + 9 个只读诊断 + 2 个 DebugCommand 工具 + 21 个 schema/世界/菜单/原声带/Lua 工具 + 7 个场景/重载/事件追踪工具 + 2 个动画契约诊断工具 + 3 个快照/场景/步进结果工具）。参数细节见 [API 家族工具](tool-reference.zh-CN.md)、[只读诊断](tool-reference.zh-CN.md) 与 [视图、动作及 DebugCommand 参考](tool-reference.zh-CN.md)；下面只是短规则。
+
+**工具配置档检查：** CLI 默认的 `standard` 配置档在 `tools/list` 中列出 50 个定义（`minimal` 23 个；`full` 全 84 个）。如果本手册提到的工具不在 connector 列表中，把 host 服务器改为 `--profile full`（或设置 `NECRODANCER_MCP_PROFILE=full`）并重启该服务器。运行 `necrodancer-mcp --list-profiles` 查看当前数量。本手册描述完整注册表；调用被配置档隐藏的工具会被拒绝并提示 `--profile full`。
 
 ## 边界
 
 - 仅本地单人；绝不声称支持多人游戏或回放安全。
-- 允许：读取 state/view/settings/inventory/known map；pause/resume；通过 `nd_act`（11 个具名 token）或暂停安全的 step 工具发送普通玩家动作；明确允许的用户设置；27 个 API 家族工具（含下面两个有护栏控制）、9 个 getter-only 诊断，以及 2 个带门控的 DebugCommand 工具。27 个 API 家族工具未实机测试：不要把它们的返回说成实机已验证。九个诊断桥接方法经过两轮修正后全部实机调用过；但 profiler/replay 证据有下面写明的有限边界。Debug 命令是独立且会改变状态的特权：调用前先读下方的门控与副作用规则。
+- 允许：读取 state/view/settings/inventory/known map；pause/resume；通过 `nd_act`（15 个具名 token）或暂停安全的 step 工具发送普通玩家动作；明确允许的用户设置；27 个 API 家族工具（含下面两个有护栏控制）、9 个 getter-only 诊断，以及 2 个带门控的 DebugCommand 工具。27 个 API 家族工具未实机测试：不要把它们的返回说成实机已验证。九个诊断桥接方法经过两轮修正后全部实机调用过；但 profiler/replay 证据有下面写明的有限边界。Debug 命令是独立且会改变状态的特权：调用前先读下方的门控与副作用规则。
 - 绝不给实时游戏字段赋值（位置、HP、敌人、世界、回合），也不要读隐藏内存。不要编造 action id、seed、start-run 调用或任意设置键。
 - 真正的邮箱只能有一个服务器/所有者。在本 DSH 工作区中使用已有的 custom-necrodancer-mcp connector 工具；不要再启动第二个服务器或复制 connector。
 - 思考前暂停。超时或结果不明后绝不自动重试。
@@ -19,10 +21,17 @@
 3. 调用 `nd_get_view {}`。坐标：+x 向右，+y 向下（up = y−1）。默认半径 4 的 9×9 网格按 row-major 排列；可选 `radius`（1–8）与 `include`（tiles/entities/resources 的子集）在不改变账本的前提下裁剪返回。只有 kind 为 floor 的格是 movement candidate。读取 tiles 和任意 entity names；entities 仅供参考。在大厅/非局内返回 `{"in_run":false}`。
 4. 从该视图选一个地板目标，例如仅当返回的 tile 是 floor 才选 (0,−1)。调用 `nd_plan_path {"x":...,"y":...}`。预期得到 reachable:true 与 path/directions；当前位置的零步路径有效。墙/unknown/outside/坏整数会被结构化拒绝；绝不要绕过它。
 5. 用相同的 x,y 调用 nd_move_to。它先获取新视图并规划；非法或路径超过 8 步时在任何输入前拒绝，否则恰好调用一次 run_steps。成功要求 reached:true，它来自实际最终 x/y。再调用 `nd_get_view {}`。若 reached:false，只根据新的观察重新读取 state/view 并重新规划。没有自动重试。
-6. 单个动作使用 `nd_step {"direction":"up"|"down"|"left"|"right"|"wait"}`；1–16 个排队动作使用 `nd_run_steps {"actions":[...]}`，token 相同。结果为 accepted:true,paused:true 只表示普通 Input.add 被接受且桥接重新暂停。重新读 state/view；它可能是被挡住的移动。普通特殊动作用 nd_act {"action": ...}：可选 up、down、left、right、wait、bomb、item_1、item_2、spell_1、spell_2、throw。旧 {"direction":...} 形式只接受方向。nd_act 不是暂停安全路径；它只发一次普通 gameInput.add 并返回 accepted。它与 DebugCommands 无关。
+6. 单个动作用 nd_step，且 direction、action、action_id 三选一：direction 接受八个方向与 wait；action 接受八个方向、wait、bomb、item_1、item_2、spell_1、spell_2、throw；action_id 接受实时的 Action.Direction 或 Action.Special 值（见 nd_list_enums/nd_get_enum）。nd_run_steps 接受 1–16 个方向/wait token。nd_step 在观察到普通回合后返回 {accepted,paused} 与 outcome（before_state、after_state、scheduled_turn_id、observed_turn_id、beat_before、beat_after、数值 delta、position_changed、hp_changed）。这是状态差值，不是游戏内部 Action.Result 枚举。accepted:true 仅说明 Input.add 被接受且桥接重新暂停；重新读 state/view。nd_act 不是暂停安全路径：它只发一次普通 gameInput.add 并返回 accepted。
 7. 可选：`nd_get_inventory {}` 与 `nd_get_known_map {}`。该记录有界、在内存中、不具权威性，只由通过校验的 get_view 观察供养（unknown 绝不记录），离开对局或身份/回合回退时重置，绝不能用来寻路。炸弹/道具/法术动作使用对应的 nd_act action token；重新读 state/view/inventory，且不要假设战斗安全。nd_use_bomb 已移除。
 8. 设置：`nd_get_settings {}` 返回四个固定条目；可写的是 music_volume、sound_volume（有限 [0,1]，0.05 网格）与 vsync（JSON 布尔值）。用恰好 `{"name":"music_volume","value":0.25}` 之类调用 nd_set_setting。记录旧值，读回确认，并在结束前恢复。framerate_limit 始终只读。不要直接改配置文件。
 9. 仅调试：先 nd_get_debug_state {}。若 debug 控制台门控已启用，nd_list_debug_commands {} 枚举注册表，nd_run_debug_command {"name":"spawn","args":["Slime",1,0]} 执行一个内置 DebugCommand。它会改变状态，镜像控制台并设置本次会话的排行榜标志；执行后重读状态。控制台禁用时返回 debug_console_disabled。
+
+
+## v1.2 快照、场景与 outcome 规则
+
+- **nd_get_snapshot** 只读并读取整层（不像 nd_get_view 受感知遮蔽）。默认返回五段；include 选择 run/player/actors/tiles/vision。actor_limit 默认 200、最大 500；tile_limit 默认 300、最大 1200。actor_count 是所有带位置实体数；actor_query 过滤后总数看 actors_pagination.total。actor_components 读有界标量字段；缺失组件省略而不是报错。schema_version 为 necromcp.snapshot.v1。
+- **nd_scenario_apply** 是改状态的调试/场景工具。先试 dry_run:true。全部 1–128 个 operation 先按初始状态校验，然后才改状态；不能引用较早操作刚 spawn 的 id。运行期失败可能留下部分修改（不承诺回滚）。支持 clear_ai、delete_entity、spawn_entity、set_actor、set_component、set_tile。不声称排行榜/存档安全。
+- **nd_scenario_reset_run** 需要暂停的本地单人局，只调度 GameSession.restart(0) 且沿用当前选项。轮询 nd_get_state 直到新的低 current_turn_id 的 in_run；用 nd_get_snapshot include=[run] 重读 run_id/seed。
 
 ## API 家族工具 — 短规则
 

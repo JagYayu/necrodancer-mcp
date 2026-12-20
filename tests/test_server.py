@@ -28,6 +28,7 @@ class ServerToolTests(unittest.TestCase):
         from necrodancer_mcp.v06_tools import NEW_TOOL_NAMES as V06_NEW_TOOL_NAMES
         from necrodancer_mcp.v07_tools import NEW_TOOL_NAMES as V07_NEW_TOOL_NAMES
         from necrodancer_mcp.v08_tools import NEW_TOOL_NAMES as V08_NEW_TOOL_NAMES
+        from necrodancer_mcp.v09_tools import NEW_TOOL_NAMES as V09_NEW_TOOL_NAMES
         definitions = _tool_definitions()
         names = [d["name"] for d in definitions]
         self.assertEqual(names, [
@@ -36,15 +37,15 @@ class ServerToolTests(unittest.TestCase):
             "nd_run_steps", "nd_get_settings", "nd_set_setting",
             "nd_plan_path", "nd_move_to", "nd_get_inventory",
             "nd_get_known_map",
-        ] + list(NEW_TOOL_NAMES) + list(V04_NEW_TOOL_NAMES) + list(V05_NEW_TOOL_NAMES) + list(V06_NEW_TOOL_NAMES) + list(V07_NEW_TOOL_NAMES) + list(V08_NEW_TOOL_NAMES))
-        self.assertEqual(len(definitions), 81)
+        ] + list(NEW_TOOL_NAMES) + list(V04_NEW_TOOL_NAMES) + list(V05_NEW_TOOL_NAMES) + list(V06_NEW_TOOL_NAMES) + list(V07_NEW_TOOL_NAMES) + list(V08_NEW_TOOL_NAMES) + list(V09_NEW_TOOL_NAMES))
+        self.assertEqual(len(definitions), 84)
         for definition in definitions[13:]:
             self.assertIs(definition["inputSchema"]["additionalProperties"], False)
-            self.assertEqual(definition["annotations"]["readOnlyHint"], definition["name"] not in {"nd_skip_cutscene", "nd_set_local_coop_count", "nd_run_debug_command", "nd_set_character_soundtrack", "nd_menu_action", "nd_run_lua", "nd_scenario_spawn", "nd_scenario_goto_level", "nd_scenario_select_character", "nd_scenario_set_time_scale", "nd_reload_mod", "nd_trace_events"})
+            self.assertEqual(definition["annotations"]["readOnlyHint"], definition["name"] not in {"nd_skip_cutscene", "nd_set_local_coop_count", "nd_run_debug_command", "nd_set_character_soundtrack", "nd_menu_action", "nd_run_lua", "nd_scenario_spawn", "nd_scenario_goto_level", "nd_scenario_select_character", "nd_scenario_set_time_scale", "nd_reload_mod", "nd_trace_events", "nd_scenario_apply", "nd_scenario_reset_run"})
             self.assertFalse(definition["annotations"]["openWorldHint"])
         act = definitions[1]
         self.assertEqual(act["inputSchema"]["properties"]["action"]["enum"], list(ACT_TOKENS))
-        self.assertEqual(act["inputSchema"]["properties"]["direction"]["enum"], ["up", "down", "left", "right"])
+        self.assertEqual(act["inputSchema"]["properties"]["direction"]["enum"], list(ACT_DIRECTIONS))
         self.assertEqual(act["inputSchema"]["anyOf"], [{"required": ["action"]}, {"required": ["direction"]}, {"required": ["action_id"]}])
         self.assertIs(act["inputSchema"]["additionalProperties"], False)
         self.assertFalse(act["annotations"]["readOnlyHint"])
@@ -66,7 +67,7 @@ class ServerToolTests(unittest.TestCase):
             self.assertEqual(definitions[index]["annotations"]["readOnlyHint"], expected_read_only)
         self.assertEqual(definitions[9]["inputSchema"]["required"], ["x", "y"])
         self.assertEqual(definitions[10]["inputSchema"]["required"], ["x", "y"])
-        self.assertEqual(step["inputSchema"]["required"], ["direction"])
+        self.assertEqual(step["inputSchema"]["anyOf"], [{"required": ["direction"]}, {"required": ["action"]}, {"required": ["action_id"]}])
         self.assertFalse(step["annotations"]["readOnlyHint"])
         self.assertFalse(step["annotations"]["idempotentHint"])
 

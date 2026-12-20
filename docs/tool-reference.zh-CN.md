@@ -1,6 +1,6 @@
 # NecroMCP 工具参考（中文）
 
-这是当前 **81 个 `nd_*` 工具**的唯一中文工具参考。完整参数表、每个参数的逐字英文说明与注解由当前 `necrodancer_mcp` 注册表生成，见 [English tool reference](tool-reference.md)；本文给出完整分类、中文用途和 v0.6/v0.7 方法的要点。发布历史只放在 [CHANGELOGS.zh-CN.md](../CHANGELOGS.zh-CN.md)。
+这是当前 **84 个 `nd_*` 工具**的唯一中文工具参考。CLI 默认的 `standard` 配置档只列出 50 个；`minimal` 列出 23 个，`full` 列出全部 84 个。配置档见 [README](../README.zh-CN.md#工具配置档--默认只列-50-个工具)；不在当前配置档内的工具会被 `tools/call` 拒绝。完整参数表、每个参数的逐字英文说明与注解由当前 `necrodancer_mcp` 注册表生成，见 [English tool reference](tool-reference.md)；本文给出完整分类、中文用途和 v0.6–v1.2 方法的要点。发布历史只放在 [CHANGELOGS.zh-CN.md](../CHANGELOGS.zh-CN.md)。
 
 范围：本地单人；已测 Windows + game v4.2.1-b5713 / Synchrony 4.2.1。`readOnlyHint` 不等于“无副作用”的许可保证；⚠ 工具要特别小心。 完整工具面需要 [README](../README.zh-CN.md) 的“运行权限”中列出的 15 个特权模块；全部实机证据采集时使用通配符白名单，不是默认配置。
 
@@ -9,10 +9,10 @@
 | 工具 | 用途 |
 |---|---|
 | `nd_get_state` | 当前对局快照：玩家、血量、坐标、层数、turn；未开始对局时返回 in_run:false |
-| `nd_act` | 发出一个普通动作；用 action（up/down/left/right/wait/bomb/item_1/item_2/spell_1/spell_2/throw）或 legacy direction，或 action_id 整数（Action.Special.valueList 校验） |
+| `nd_act` | 发出一个普通动作；action 接受 15 个具名 token（八方向 + wait + bomb/item_1/item_2/spell_1/spell_2/throw），legacy direction 同样扩为八方向；action_id 整数接受 Action.Direction 或 Action.Special.valueList |
 | `nd_pause` | 暂停本地单人运行（幂等） |
 | `nd_resume` | 恢复运行 |
-| `nd_step` | 暂停安全单步：up/down/left/right/wait；等节拍窗口后发一次 gameInput.add |
+| `nd_step` | 暂停安全单步：direction（八方向+wait）、action（含八方向与 Special token）或 action_id 三选一；等节拍窗口后发一次 gameInput.add，返回 outcome 状态差值 |
 | `nd_get_view` | 可见边界视图；radius 1–8（默认4），include 可为 tiles/entities/resources 子集 |
 | `nd_run_steps` | 1–16 个暂停安全 token 的序列；首个拒绝即 stopped_at，无重试 |
 | `nd_get_settings` | 读取四项白名单设置：music_volume、sound_volume、framerate_limit、vsync |
@@ -123,9 +123,20 @@
 - 实机 Skeleton：tellAnimation 的 frames 5–8 → max_frame_x 8、required_width 192，384×56 贴图通过（16×2 可用）；27 个 Skeleton 家族里 26 pass、1 个保守候选失败 Skeleton4（192×50 只够 8×2，扫描认为要 12×2 / 288×50，是否可达的正常动画未确认，不能直接说成原版 bug）。初版把 `_ids/_defaults` 元数据当帧号（虚高138），修成按 schema 字段读取并跳过下划线键后实测。
 - 另外 `nd_get_errors` 现在以 has_error 为准：只有 has_error=true 才把 error_lines/execution_errors 当作当前错误；旧残留放 stale_error_lines / stale_execution_errors / stale_error_mods 与 error_lines_stale 标志。
 
+## 3 个 v1.2 快照、场景与 step outcome 工具
+
+- `nd_get_snapshot` — 只读全层快照，`schema_version` 为 `necromcp.snapshot.v1`。默认返回 run/player/actors/tiles/vision 五段，`include` 可裁剪；readState 的轻量字段仍在顶层。run 含 run_id、seed、level_seed、mode_id、当前层/floor/zone、current_turn_id、beat_counter、paused。actors 按 id 排序；actor_limit 默认200（0–500），tile_limit 默认300（0–1200），tile_offset；actor_query 对 type_name 子串过滤；actor_components 选择读取的 ECS 标量字段（默认 ai、aggro、actionDelay、autoCast、charge、grab、apparition、stun、visibility、hasMoved）。actor_count 是全部有位置实体数，过滤后总数看 actors_pagination.total；pagination 带 offset/limit/returned/total/next_offset/truncated。tile 由 tile.getInfo 生成；空/未初始化 tile 可能省略 name/tile_id。vision 有 visible/lit/visible_and_lit 计数与 [x,y] 坐标数组。这不是感知遮蔽的 nd_get_view，读的是全层。
+- `nd_scenario_apply` — ⚠ 改状态的调试夹具。operations 为 1–128 个对象；全部先校验后应用，dry_run:true 只校验。支持：clear_ai {op,type_name?}、delete_entity {id}、spawn_entity {type_name,x,y}、set_actor {id,hp?,max_hp?,facing?,aggro?,revealed?}、set_component {id,component,field,value}、set_tile {x,y,tile_name}。所有操作按初始状态校验，不能引用本轮早先 spawn 的 id。运行期失败可能已部分应用（不承诺回滚）；返回 before/after 摘要与 details。实机：dry_run 不改；spawn Bat→106；含无效 delete 的两操作在应用前报错；delete→105。
+- `nd_scenario_reset_run` — ⚠ 无参数；需暂停的本地单人局。调用 GameSession.restart(0)，沿用当前选项，返回 restart_scheduled（异步）。轮询 nd_get_state 等新一局低 turn 且 in_run；重读 nd_get_snapshot include=[run] 的 run_id/seed。实机 26→2 turn，x0 hp4。
+- v1.2 也改了 `nd_step`：direction、action、action_id 三选一（anyOf），普通 Direction/Special 名与整数均可；成功返回 {accepted,paused,outcome}，outcome 含 action、action_id、scheduled_turn_id、observed_turn_id、before_state、after_state、beat_before、beat_after、delta、position_changed、hp_changed。它只是状态差值，不保证游戏内部 Action.Result/requeue/missed 标记；Bard（节奏被忽略）实测 beat 前后为0。
+- `nd_act` 的 action 与 direction 新增四条斜向；action_id 现在既接受 Action.Special 也接受 Action.Direction。`nd_run_steps` 同样支持八方向 token。
+- v1.2 的 run_lua 增加可选 `max_output_chars`（256–2000000，默认64000）：返回 output_chars、output_chars_returned、output_truncated、output_clipped_strings；环境新增 get_module(name)、json_encode/json_decode。`get_module` 实测可取 necro.game.system.Action。
+
 ## 实机证据边界
 
 v0.6 的 21 个新工具都在本地单人游戏里至少调用过一次；最后重载后，`nd_get_entity` 默认简化响应从超时 >15s 降到 ~0.25s（仍须先指定 `component` 读取字段），`nd_run_lua` 验证了标准库、varargs、多返回、预算中止与语法错误，`nd_act {action_id:11}` 在节拍窗口生成了 BombLit 并消耗 Bomb。
 v0.8 两个动画诊断工具已实机调用成功并修复了字段范围误扫；v0.7 的新增能力在暂停的本地单人局中实测：枚举 accepted_names/preview_values、事件过滤、timeScale 1→2→1、spawn Bat 87→88、goto level 2→1、select_character 仅改大厅选择、trace 的 start/read/since_seq/limit/clear/stop（20 条环形缓冲、dropped 增长、stop 后 seq 不变、恢复1个 wrapper）以及 nd_reload_mod 自卸载→重挂成功。事件名省略=全部事件及活跃 profiler/replay 等分支仍是源码/单元测试范围。v0.8 的接口是静态元数据检查；动画渲染、时序仍须实际观察。
+
+v1.2 实机（2026-12-21，暂停的本地 Bard AllZones）：nd_get_snapshot 返回 schema_version necromcp.snapshot.v1、105 actors、44×40/1760 tiles、vision 57可见/784照亮/57两者；include 子集、actor/tile 分页、actor_query 与 actor_components=[health] 均通过。默认组件列表里猜测的 hasActed/canAct 不存在导致第一次 live 调用 invalid_params，删去后通过（空组件 map 可序列化为 []）。nd_step action=wait/right 和 action_id=1 返回 outcome（right x0→1）且重新暂停；nd_scenario_apply dry_run 未改数量；spawn Bat id108→106；无效两操作校验失败且数量仍106（无部分应用）；delete 108→105；nd_scenario_reset_run 调度重开后 state 回到 turn2 x0 hp4（随后暂停）。nd_run_lua 500 字符输出被 max_output_chars=256 截断，元数据输出 output_chars500、returned256、output_truncated true；get_module 与 json_encode 实测可用。Bard 的 beat_before/after 为0（节奏被忽略）。尚未实现：Action.Result/requeue/missed 标志、wait_until、error handler 清理、mailbox 队列、snapshot restore。
 
 见 [Agent 操作手册](agent-playbook.zh-CN.md) 与 [Mailbox 协议](mailbox-protocol.zh-CN.md)。

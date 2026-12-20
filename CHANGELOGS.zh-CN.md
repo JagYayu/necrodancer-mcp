@@ -1,3 +1,32 @@
+## v1.3.0 — 2026-12-21
+
+### 新增
+
+- **命名 MCP 工具配置档。** CLI 默认的 `standard` 配置档在 `tools/list` 中恰好列出全部 84 个 `nd_*` 定义中的 50 个；`minimal` 暴露 23 个必备工具；`full` 是全部 84 个的显式选择。用 `--profile minimal|standard|full` 或 `NECRODANCER_MCP_PROFILE` 选择；`--list-profiles` 打印数量。不在当前配置档内的工具会被 `tools/call` 拒绝并提示 `--profile full`。配置档定义在 `necrodancer_mcp/profiles.py`。
+- 恢复 stdio CLI 入口（`build_parser` / `main` 自 v0.6.0 起缺失）：`python -m necrodancer_mcp --help` 和 console script 恢复可用。本版本同时发布此前待发布的全部 v1.2.0 快照/场景/outcome 改动。
+
+### 变更
+
+- 测试 118 → 123（新增配置档、过滤、隐藏调用和 CLI 测试）；工具注册表仍为 84 个（63 个 readOnlyHint）；70 行 main.lua + 20 个惰性模块（21 个 Lua 文件）。
+- README、Agent 操作手册与唯一工具参考写明默认 50 工具及 minimal/full 选择。
+
+## v1.2.0 — 2026-12-21
+
+### 新增
+
+- **`nd_get_snapshot`**（只读，schema 版本 `necromcp.snapshot.v1`）：分段、分页的整局快照，可选 `run`、`player`、`actors`、`tiles`、`vision`；actor/tile 各自 offset/limit（上限 500/1200），可按类型名子串筛选 actor，并请求 ECS 组件。它刻意读取整张关卡（不受视野限制），与局部有界的 `nd_get_view` 不同。
+- **`nd_scenario_apply`**（⚠ 会改状态）：先校验后应用的 1–128 条内存场景操作：`clear_ai`、`delete_entity`、`spawn_entity`、`set_actor`、`set_component`、`set_tile`；`dry_run:true` 只校验。校验失败不改状态；应用期间运行时错误会报告部分执行数，不承诺回滚。
+- **`nd_scenario_reset_run`**：用游戏自己的重开路径和当前 run 选项安排新一局（不覆盖种子/角色）；返回 `restart_scheduled`，需要轮询。
+- **`nd_step`** 除方向外还接受 `action` 记号或 `action_id`，并可带一份简短 `outcome`：前后状态、计划/观测回合 id、节拍计数、dx/dy/HP 增量及 position_changed/hp_changed。它只是前后观测，不暴露游戏内部的 Action.Result 枚举。
+- **15 个具名 action 记号**：八个方向、wait、bomb、item_1、item_2、spell_1、spell_2、throw。`nd_act` 与 `nd_step` 也接受 Direction/Special 枚举里经过校验的数字 `action_id`（先用 `nd_list_enums`/`nd_list_custom_actions` 查）。
+- **`nd_run_lua` 输出边界**（`max_output_chars`，默认 20000，范围 256–2000000）和如实标记的 `output_truncated`/`output_chars`/`output_chars_returned`/`output_clipped_strings`，chunk 环境新增 `get_module(name)` 与 `json_encode(value)`。
+- 实机 2026-12-21（Bard，AllZones 第 1 层，种子 1495066460）：105 actor/1760 tile 快照分页、场景生成/删除与一次校验失败原子性、reset_run → turn 2、right/wait/action_id 的 step outcome、输出截断、get_module/json_encode。
+
+### 变更
+
+- **84 个 `nd_*` 工具（63 个 readOnlyHint）、118 个测试、70 行 main.lua + 20 个惰性模块（21 个 Lua 文件）。** v1.2 新增内容在发布前仍仅在本地。
+- outcome 只是前后观测；wait_until、脚本 handler 清理、mailbox 队列、快照恢复和更完整的 action 结果契约仍暂缓。
+
 ## v1.1.0 — 2026-12-20
 
 ### 新增

@@ -43,6 +43,9 @@ for i = 1, #v07handlerSets do
 	for name, handler in pairs(v07handlerSets[i]) do diagnosticHandlers[name] = handler end
 end
 addV06(require("NecroMCP.necromcp.v08_animation").new(ctx, readers).handlers)
+
+local v09live = require("NecroMCP.necromcp.v09_live").new(ctx, readers)
+addV06(v09live.handlers)
 local settings = require("NecroMCP.necromcp.settings").new(ctx, protocol, readers)
 local actions = require("NecroMCP.necromcp.actions").new(ctx, protocol)
 local state = {
